@@ -105,6 +105,7 @@ print(task.output_video_path)
 - 2026-03-25：为 `client.video.get_task(...)` 增加 SDK 内部轻量限流，避免高频状态查询
 - 2026-03-25：为两个 live check 脚本增加创建后自动轮询任务状态的逻辑
 - 2026-03-25：适配 `src/` 布局的开发体验，根目录可直接运行 `pytest`，并将 editable install 的构建后端切换为离线可用的 `setuptools`
+- 2026-03-25：新增 `languages.py`，暴露 `SOURCE_LANGUAGES`、`TARGET_LANGUAGES` 常量及 `SourceLanguage`、`TargetLanguage` Literal 类型别名
 
 ## 约束与约定
 
@@ -122,5 +123,6 @@ print(task.output_video_path)
 - 当前只有同步客户端，没有异步客户端（AsyncClient 是未来目标，不是当前要求）
 - 当前错误模型仍是 MVP 级别（缺少 APIConnectionError、APITimeoutError 等网络层错误）
 - 当前本地文件上传依赖腾讯 COS Python SDK `cos-python-sdk-v5`（已改为 optional `[upload]` extra）
-- 当前版本 `0.1.0`，尚未发布到 PyPI，`pyproject.toml` 与 changelog 已同步
+- 当前版本 `0.1.0`（已发布基线），尚未发布到 PyPI；后续改动积累在 `docs/CHANGELOG.md` 的 `[Unreleased]` 区块，发布时才 bump `pyproject.toml` 版本
+- 已新增 `src/cutrix/languages.py`，暴露 `SOURCE_LANGUAGES`（31 个，含 `"auto"`）和 `TARGET_LANGUAGES`（23 个）常量及对应 `Literal` 类型别名
 - 虽然本地开发与测试导入路径已适配，但首次安装运行时依然依赖环境内已有基础打包工具 `setuptools`

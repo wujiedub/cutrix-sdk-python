@@ -2,6 +2,18 @@
 
 所有非琐碎变更都必须在这里追加一条，格式见 `AGENTS.md` Rule 12。
 
+未发布的改动统一写在 `[Unreleased]` 区块；发布时将其内容移入新版本条目，并同步更新 `pyproject.toml`。
+
+---
+
+## [Unreleased]
+
+- `src/cutrix/languages.py`：新增 `SOURCE_LANGUAGES`（31 个语言码，含 `"auto"`）和 `TARGET_LANGUAGES`（23 个语言码）两个 `FrozenSet[str]` 常量，以及对应的 `SourceLanguage` / `TargetLanguage` `Literal` 类型别名，供 IDE 自动补全使用
+- `src/cutrix/__init__.py`：将 `SOURCE_LANGUAGES`、`TARGET_LANGUAGES`、`SourceLanguage`、`TargetLanguage` 加入公共导出
+- `src/cutrix/resources/video.py`：更新 `translate()`、`translate_file()` 文档字符串，引用新语言常量
+- `tests/test_languages.py`：新增 16 条测试，覆盖 frozenset 成员校验、Literal 与 frozenset 一致性、公共导出正确性
+- 兼容性：兼容（纯新增，不影响现有 API）
+
 ---
 
 ## [0.1.0] [2026-03-25] - 首版发布

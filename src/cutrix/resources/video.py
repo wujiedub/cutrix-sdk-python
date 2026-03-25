@@ -39,9 +39,11 @@ class VideoResource:
 
         Args:
             url: Publicly accessible URL of the source video.
-            target_lang: BCP-47 language code for the output language (e.g. ``"zh"``, ``"en"``).
-            source_lang: BCP-47 language code of the source audio. Defaults to ``"auto"``
-                for automatic detection.
+            target_lang: BCP-47 language code for the output language.
+                See :data:`cutrix.TARGET_LANGUAGES` for supported values.
+            source_lang: BCP-47 language code of the source audio, or ``"auto"`` for
+                automatic detection.  See :data:`cutrix.SOURCE_LANGUAGES` for supported
+                values.  Defaults to ``"auto"``.
             task_name: Optional human-readable label for the task.
             add_subtitle: Whether to burn subtitles into the output video. Defaults to ``True``.
             erase_original_subtitle: Whether to erase existing hard-coded subtitles from the
