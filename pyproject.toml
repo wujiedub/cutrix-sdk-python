@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cutrix-sdk"
+version = "0.1.0"
+description = "Python SDK for the Cutrix API."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+  { name = "Cutrix" }
+]
+dependencies = [
+  "httpx>=0.27,<1.0",
+  "pydantic>=2.7,<3.0",
+]
+
+[project.optional-dependencies]
+upload = [
+  "cos-python-sdk-v5>=1.9,<2.0",
+]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "ruff>=0.11",
+  "mypy>=1.10",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["cutrix", "cutrix.*", "cutrix_sdk", "cutrix_sdk.*"]
+
+[tool.setuptools.package-data]
+cutrix = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E",
+  "F",
+  "I",
+  "B",
+  "UP",
+]
+
+[tool.mypy]
+python_version = "3.9"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_any_generics = true
+mypy_path = ["src"]
+
+[[tool.mypy.overrides]]
+# qcloud_cos ships no type stubs and may or may not be installed (optional dep).
+# Suppress both the "not found" and "no stubs" variants without relying on the
+# specific active code, which differs between environments.
+module = ["qcloud_cos", "qcloud_cos.*"]
+ignore_missing_imports = true

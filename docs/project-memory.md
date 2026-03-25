@@ -1,0 +1,126 @@
+# Project Memory
+
+本文件是给未来 AI 快速建立上下文的项目记忆入口。每次重要变更后都必须更新。
+
+开始任何非琐碎任务前，应优先阅读：
+
+- `AGENTS.md`
+- `docs/ARCHITECTURE.md`
+- `docs/CHANGELOG.md`
+
+## 当前目标
+
+- 构建一个对标 OpenAI 风格的产品级 Python SDK
+- 面向 AI 视频平台场景，例如翻译、配音、字幕生成
+- 当前阶段以 SDK 基础设施、规范和可扩展骨架为主
+- 目标是既可产品级发布，又保持 MVP 简洁
+
+## 当前代码状态
+
+- 已有第一版 `cutrix` 主包骨架（当前版本 `0.1.0`，尚未发布）
+- 已有 `Client`、集中式 `_http.py`、`VideoResource` 和 `pydantic` 响应模型
+- 已保留 `cutrix_sdk` 兼容导出层
+- 已有 `pytest` 测试骨架，覆盖资源装配、Bearer Token 和视频翻译路径
+- 已支持本地文件上传链路：初始化上传、COS 上传、上传完成回调、再创建翻译任务
+- 已支持通过 `client.video.get_task(task_id=...)` 获取单个任务详情
+- `get_task(...)` 内部带有轻量节流，避免同一客户端实例超高频轮询状态
+- 两个 live check 脚本都会在创建任务后自动轮询 `get_task(...)`，直到终态或超时
+- 已建立 AI 开发规则、产品设计规范和变更记录机制
+- 已建立单文件 changelog 和架构记忆文档
+- 规则已明确要求未来公共 API 向 `from cutrix import Client` 和 `client.video.translate(...)` 风格收敛
+- 规则已明确要求 HTTP 逻辑集中在 `_http.py`，响应默认使用 `pydantic` 模型
+- `UploadVideoSTS` 字段已改为 snake_case（通过 `Field(alias=...)` 兼容 API 响应）
+- `VideoTaskDetailResponse` 新增 `task_id` property 与 `VideoTranslateTaskResponse.task_id` 对齐
+- `cos-python-sdk-v5` 已改为 optional extra `[upload]`，普通用户无需强制安装
+- 包含 `py.typed` 标记文件，支持 PEP 561 下游类型检查
+
+## 推荐下一步开发顺序
+
+1. 根据真实 API 补充 `video` 资源中的更多方法
+2. 增加请求模型、更多响应模型和更完整的错误映射
+3. 引入 `AsyncClient`
+4. 增加 retries、streaming、pagination 等基础能力
+5. 评估何时移除 `cutrix_sdk` 兼容层
+
+## 当前 API 行为
+
+```python
+from cutrix import Client
+
+client = Client(api_key="sk-xxx")
+
+result = client.video.translate(
+    url="https://example.com/video.mp4",
+    target_lang="zh",           # 必填
+    source_lang="auto",         # 可选，默认 "auto"
+    task_name="demo",           # 可选
+    add_subtitle=True,          # 可选，默认 True
+    erase_original_subtitle=False,  # 可选，默认 False
+)
+
+print(result.task_id)               # int
+print(result.required_minutes)      # int
+print(result.video_duration_seconds)  # float
+```
+
+端点：`POST https://www.cutrix.cc/v1/translate_video_task/create`（multipart/form-data）
+
+响应信封：`{"code": 0, "message": "success", "detail": {...}}`，由 `VideoResource._unwrap()` 解包。
+
+本地文件上传：
+
+```python
+result = client.video.translate_file(
+    file_path="./demo.mp4",
+    target_lang="zh",
+    task_name="demo",
+)
+```
+
+上传流程：`POST /upload_video/init` -> COS 上传 -> `POST /upload_video/complete` -> `POST /translate_video_task/create`
+
+任务查询：
+
+```python
+task = client.video.get_task(task_id=1444)
+print(task.status)
+print(task.output_video_path)
+```
+
+端点：`POST https://www.cutrix.cc/v1/get_video_task`（multipart/form-data）
+
+## 最近重要变更
+
+- 2026-03-25：全面 review 修复：UploadVideoSTS snake_case、cos 可选依赖、py.typed、mypy 错误码修复、VideoTaskDetailResponse.task_id alias、删除 setup.py、合并 CHANGELOG 重复条目、README 英文化
+- 2026-03-18：初始化 SDK 基础骨架
+- 2026-03-18：新增 AI 开发规则、产品级 SDK 设计规范、项目记忆和变更记录模板
+- 2026-03-18：根据产品级 SDK 架构 prompt 强化规则，明确 OpenAI 风格 API、HTTP 层边界、Pydantic 模型与 MVP 限制
+- 2026-03-18：新增 `docs/CHANGELOG.md` 和 `docs/ARCHITECTURE.md`，强化 AI 可检索的变更与架构记忆
+- 2026-03-18：重构为第一版 `cutrix` SDK 骨架，新增主包、HTTP 层、视频资源、Pydantic 模型与兼容导出层
+- 2026-03-18：架构和规则 review 修复：User-Agent 动态版本、timeout 修复、自定义 client 不再被 mutate、AGENTS.md 规则矛盾修复、移除死代码
+- 2026-03-18：实现真实视频翻译任务 API（`/translate_video_task/create`），新增 `request_form`、`VideoTranslateTaskResponse`、response envelope 解包
+- 2026-03-25：实现本地文件上传创建视频翻译任务，新增 `client.video.translate_file(...)`、上传初始化/完成响应模型、COS 上传集成与对应测试
+- 2026-03-25：新增 `scripts/live_translate_file_check.py`，用于真实验证本地文件上传创建任务链路
+- 2026-03-25：新增 `client.video.get_task(...)`，对接 `/get_video_task` 并返回结构化任务详情模型
+- 2026-03-25：为 `client.video.get_task(...)` 增加 SDK 内部轻量限流，避免高频状态查询
+- 2026-03-25：为两个 live check 脚本增加创建后自动轮询任务状态的逻辑
+- 2026-03-25：适配 `src/` 布局的开发体验，根目录可直接运行 `pytest`，并将 editable install 的构建后端切换为离线可用的 `setuptools`
+
+## 约束与约定
+
+- 任何非琐碎改动都要补测试
+- 任何非琐碎改动都要更新 `docs/CHANGELOG.md`，格式为 `## [版本号] [YYYY-MM-DD] - <title>`
+- 架构变化时必须更新 `docs/ARCHITECTURE.md`
+- 对外 API 设计优先稳定，不轻易重命名
+- 不向用户暴露裸 `dict` 响应
+- 不在资源层散落 HTTP 和错误处理逻辑
+- 不使用 `respx`，所有 HTTP mock 统一用 `httpx.MockTransport`
+- 测试中比较 request body 使用 `json.loads`，不比较 raw bytes
+
+## 待办与风险
+
+- 当前只有同步客户端，没有异步客户端（AsyncClient 是未来目标，不是当前要求）
+- 当前错误模型仍是 MVP 级别（缺少 APIConnectionError、APITimeoutError 等网络层错误）
+- 当前本地文件上传依赖腾讯 COS Python SDK `cos-python-sdk-v5`（已改为 optional `[upload]` extra）
+- 当前版本 `0.1.0`，尚未发布到 PyPI，`pyproject.toml` 与 changelog 已同步
+- 虽然本地开发与测试导入路径已适配，但首次安装运行时依然依赖环境内已有基础打包工具 `setuptools`

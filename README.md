@@ -1,0 +1,207 @@
+# Cutrix Python SDK
+
+The official Python SDK for the [Cutrix](https://www.cutrix.cc) AI video platform.
+Translate, dub, and add subtitles to videos with a few lines of Python.
+
+```python
+from cutrix import Client
+
+with Client(api_key="sk-...") as client:
+    result = client.video.translate(
+        url="https://example.com/video.mp4",
+        target_lang="zh",
+    )
+    print(result.task_id)
+```
+
+## Requirements
+
+- Python 3.9+
+- A Cutrix API key — register at [www.cutrix.cc](https://www.cutrix.cc) to get one
+
+## Installation
+
+```bash
+pip install cutrix-sdk
+```
+
+If you also need **local file upload**:
+
+```bash
+pip install "cutrix-sdk[upload]"
+```
+
+## Authentication
+
+Sign up at [www.cutrix.cc](https://www.cutrix.cc) to get your API key, then pass it
+when constructing the client:
+
+```python
+from cutrix import Client
+
+client = Client(api_key="sk-...")
+```
+
+Or read it from an environment variable to avoid hard-coding secrets:
+
+```python
+import os
+from cutrix import Client
+
+client = Client(api_key=os.environ["CUTRIX_API_KEY"])
+```
+
+## Translate a video
+
+Submit a translation task from a publicly accessible URL:
+
+```python
+from cutrix import Client
+
+with Client(api_key="sk-...") as client:
+    result = client.video.translate(
+        url="https://example.com/video.mp4",
+        target_lang="zh",          # required — target language (BCP-47)
+        source_lang="auto",        # optional — default: "auto" (auto-detect)
+        task_name="my task",       # optional — human-readable label
+        add_subtitle=True,         # optional — burn subtitles into output, default True
+        erase_original_subtitle=False,  # optional — erase hard-coded source subtitles
+    )
+
+    print(result.task_id)                   # int
+    print(result.required_minutes)          # int   — estimated quota cost
+    print(result.video_duration_seconds)    # float — source video duration
+```
+
+`translate()` returns immediately with a `task_id`. The actual translation runs
+asynchronously — use `get_task()` to poll for completion.
+
+## Poll task status
+
+```python
+import time
+from cutrix import Client
+
+with Client(api_key="sk-...") as client:
+    # Submit
+    result = client.video.translate(
+        url="https://example.com/video.mp4",
+        target_lang="zh",
+    )
+
+    # Poll until done
+    while True:
+        task = client.video.get_task(task_id=result.task_id)
+        print(f"status: {task.status}")
+
+        if task.status in ("completed", "success", "finished"):
+            print("output:", task.output_video_path)
+            break
+        if task.status in ("failed", "error", "cancelled"):
+            print("failed, code:", task.failed_code)
+            break
+
+        time.sleep(5)
+```
+
+`get_task()` fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` / `task_id` | `int` | Task identifier |
+| `status` | `str \| None` | Current status |
+| `output_video_path` | `str` | URL of the translated video (when completed) |
+| `input_video_path` | `str` | URL of the original video |
+| `source_lang` | `str \| None` | Detected or specified source language |
+| `target_lang` | `str \| None` | Target language |
+| `input_video_duration` | `float \| None` | Source video length in seconds |
+| `name` | `str \| None` | Task label |
+| `failed_code` | `int \| str \| None` | Error code on failure |
+| `created_at` | `datetime \| None` | Task creation time |
+| `estimate_finish_time` | `datetime \| None` | Expected finish time |
+| `finished_at` | `datetime \| None` | Actual finish time |
+
+> **Note:** `get_task()` has a built-in soft rate limit (1 call/second per client
+> instance) to prevent accidental hot-loop polling.
+
+## Translate a local file
+
+Requires `pip install "cutrix-sdk[upload]"`.
+
+The SDK handles the full upload flow for you: init → upload to cloud storage → complete → create task.
+
+```python
+from cutrix import Client
+
+def on_progress(percent: int) -> None:
+    print(f"\rupload: {percent}%", end="", flush=True)
+
+with Client(api_key="sk-...") as client:
+    result = client.video.translate_file(
+        file_path="./demo.mp4",
+        target_lang="zh",
+        source_lang="auto",
+        task_name="local upload demo",
+        progress_callback=on_progress,   # optional — receives 0–100
+    )
+
+    print(f"\ntask_id: {result.task_id}")
+```
+
+## Error handling
+
+All SDK errors inherit from `SDKError`. HTTP errors inherit from `APIError`.
+
+```python
+from cutrix import Client, AuthenticationError, RateLimitError
+from cutrix.exceptions import APIError, SDKError
+
+with Client(api_key="sk-...") as client:
+    try:
+        result = client.video.translate(
+            url="https://example.com/video.mp4",
+            target_lang="zh",
+        )
+    except AuthenticationError:
+        print("Invalid API key")
+    except RateLimitError:
+        print("Rate limit hit — slow down")
+    except APIError as e:
+        print(f"API error {e.status_code}: {e.message}")
+    except SDKError as e:
+        print(f"SDK error: {e}")
+```
+
+| Exception | When |
+|---|---|
+| `AuthenticationError` | HTTP 401 — invalid or missing API key |
+| `RateLimitError` | HTTP 429 — too many requests |
+| `APIError` | Any other HTTP error or non-zero `code` in API response |
+| `SDKError` | Local errors (e.g. file not found, missing optional dependency) |
+
+`APIError` attributes: `message` (str), `status_code` (int | None), `raw_response` (any).
+
+## Advanced options
+
+```python
+from cutrix import Client
+
+client = Client(
+    api_key="sk-...",
+    base_url="https://www.cutrix.cc/v1",  # default
+    timeout=60.0,                          # request timeout in seconds, default 30.0
+    headers={"X-Custom-Header": "value"}, # extra headers merged into every request
+)
+```
+
+You can also inject a pre-configured `httpx.Client` for full control over
+connection pooling, proxies, or retry policies:
+
+```python
+import httpx
+from cutrix import Client
+
+transport = httpx.HTTPTransport(retries=3)
+with Client(api_key="sk-...", http_client=httpx.Client(transport=transport)) as client:
+    ...
+```
