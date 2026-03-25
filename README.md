@@ -78,9 +78,24 @@ asynchronously — use `get_task()` to poll for completion.
 
 ## Poll task status
 
+Translation tasks run asynchronously. After submitting, poll `get_task()` until
+the task reaches a terminal state:
+
+| `status` | Meaning |
+|---|---|
+| `pending` | Task is queued, waiting to be picked up |
+| `started` | Processing is in progress |
+| `completed` / `success` / `finished` | Translation finished successfully — `output_video_path` is available |
+| `failed` | Task failed — check `failed_code` for the reason |
+| `error` | Internal error |
+| `cancelled` / `canceled` | Task was cancelled |
+
 ```python
 import time
 from cutrix import Client
+
+SUCCESS = {"completed", "success", "finished"}
+FAILURE = {"failed", "error", "cancelled", "canceled"}
 
 with Client(api_key="sk-...") as client:
     # Submit
@@ -94,32 +109,32 @@ with Client(api_key="sk-...") as client:
         task = client.video.get_task(task_id=result.task_id)
         print(f"status: {task.status}")
 
-        if task.status in ("completed", "success", "finished"):
+        if task.status in SUCCESS:
             print("output:", task.output_video_path)
             break
-        if task.status in ("failed", "error", "cancelled"):
+        if task.status in FAILURE:
             print("failed, code:", task.failed_code)
             break
 
         time.sleep(5)
 ```
 
-`get_task()` fields:
+`get_task()` response fields:
 
 | Field | Type | Description |
 |---|---|---|
 | `id` / `task_id` | `int` | Task identifier |
-| `status` | `str \| None` | Current status |
-| `output_video_path` | `str` | URL of the translated video (when completed) |
-| `input_video_path` | `str` | URL of the original video |
+| `status` | `str \| None` | Current status (see table above) |
+| `output_video_path` | `str` | Download URL of the translated video (populated on success) |
+| `input_video_path` | `str` | URL of the original uploaded video |
 | `source_lang` | `str \| None` | Detected or specified source language |
 | `target_lang` | `str \| None` | Target language |
 | `input_video_duration` | `float \| None` | Source video length in seconds |
 | `name` | `str \| None` | Task label |
-| `failed_code` | `int \| str \| None` | Error code on failure |
-| `created_at` | `datetime \| None` | Task creation time |
-| `estimate_finish_time` | `datetime \| None` | Expected finish time |
-| `finished_at` | `datetime \| None` | Actual finish time |
+| `failed_code` | `int \| str \| None` | Error code when `status` is `failed` |
+| `created_at` | `datetime \| None` | Task creation time (UTC) |
+| `estimate_finish_time` | `datetime \| None` | Estimated completion time (UTC) |
+| `finished_at` | `datetime \| None` | Actual completion time (UTC) |
 
 > **Note:** `get_task()` has a built-in soft rate limit (1 call/second per client
 > instance) to prevent accidental hot-loop polling.

@@ -117,7 +117,8 @@ def main() -> int:
                         "video_duration_seconds": result.video_duration_seconds,
                     },
                     ensure_ascii=False,
-                )
+                ),
+                flush=True,
             )
 
             deadline = time.monotonic() + args.wait_timeout
@@ -133,7 +134,8 @@ def main() -> int:
                         },
                         ensure_ascii=False,
                         default=str,
-                    )
+                    ),
+                    flush=True,
                 )
                 status = (task.status or "").strip().lower()
                 if status in SUCCESS_STATUSES or status in FAILURE_STATUSES:
@@ -156,13 +158,15 @@ def main() -> int:
             "status_code": getattr(exc, "status_code", None),
             "raw_response": getattr(exc, "raw_response", None),
         }
-        print(json.dumps(payload, ensure_ascii=False, default=str))
+        print(json.dumps(payload, ensure_ascii=False, default=str), flush=True)
         return 1
 
+    final_status = (task.status or "").strip().lower()
+    task_succeeded = final_status in SUCCESS_STATUSES
     print(
         json.dumps(
             {
-                "ok": True,
+                "ok": task_succeeded,
                 "task_id": task.id,
                 "status": task.status,
                 "type": task.type,
@@ -179,9 +183,10 @@ def main() -> int:
             },
             ensure_ascii=False,
             default=str,
-        )
+        ),
+        flush=True,
     )
-    return 0
+    return 0 if task_succeeded else 1
 
 
 if __name__ == "__main__":

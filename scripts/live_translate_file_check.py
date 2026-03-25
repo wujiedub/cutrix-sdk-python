@@ -115,7 +115,7 @@ def main() -> int:
 
     def on_progress(percent: int) -> None:
         progress_updates.append(percent)
-        print(json.dumps({"event": "upload_progress", "percent": percent}, ensure_ascii=False))
+        print(json.dumps({"event": "upload_progress", "percent": percent}, ensure_ascii=False), flush=True)
 
     try:
         client = Client(
@@ -143,7 +143,8 @@ def main() -> int:
                         "progress_updates": progress_updates,
                     },
                     ensure_ascii=False,
-                )
+                ),
+                flush=True,
             )
 
             deadline = time.monotonic() + args.wait_timeout
@@ -159,7 +160,8 @@ def main() -> int:
                         },
                         ensure_ascii=False,
                         default=str,
-                    )
+                    ),
+                    flush=True,
                 )
                 status = (task.status or "").strip().lower()
                 if status in SUCCESS_STATUSES or status in FAILURE_STATUSES:
@@ -182,13 +184,15 @@ def main() -> int:
             "status_code": getattr(exc, "status_code", None),
             "raw_response": getattr(exc, "raw_response", None),
         }
-        print(json.dumps(payload, ensure_ascii=False, default=str))
+        print(json.dumps(payload, ensure_ascii=False, default=str), flush=True)
         return 1
 
+    final_status = (task.status or "").strip().lower()
+    task_succeeded = final_status in SUCCESS_STATUSES
     print(
         json.dumps(
             {
-                "ok": True,
+                "ok": task_succeeded,
                 "file_path": str(file_path),
                 "task_id": task.id,
                 "status": task.status,
@@ -207,9 +211,10 @@ def main() -> int:
             },
             ensure_ascii=False,
             default=str,
-        )
+        ),
+        flush=True,
     )
-    return 0
+    return 0 if task_succeeded else 1
 
 
 if __name__ == "__main__":

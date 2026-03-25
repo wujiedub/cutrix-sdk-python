@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- `README.md`：在"Poll task status"章节补充任务状态说明表（pending / started / completed / failed 等），并更新轮询示例使用具名常量集合；修正 `get_task()` 字段表中 `output_video_path` 和时间字段的描述
+- `scripts/live_translate_file_check.py`、`scripts/live_translate_check.py`：所有 `print()` 调用加 `flush=True`，解决 stdout 非 TTY 时输出被缓冲的问题；轮询结束后正确区分成功/失败，`ok` 字段和 exit code 随终态变化
 - `src/cutrix/languages.py`：新增 `SOURCE_LANGUAGES`（31 个语言码，含 `"auto"`）和 `TARGET_LANGUAGES`（23 个语言码）两个 `FrozenSet[str]` 常量，以及对应的 `SourceLanguage` / `TargetLanguage` `Literal` 类型别名，供 IDE 自动补全使用
 - `src/cutrix/__init__.py`：将 `SOURCE_LANGUAGES`、`TARGET_LANGUAGES`、`SourceLanguage`、`TargetLanguage` 加入公共导出
 - `src/cutrix/resources/video.py`：更新 `translate()`、`translate_file()` 文档字符串，引用新语言常量
