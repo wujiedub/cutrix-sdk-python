@@ -8,7 +8,7 @@ from cutrix import Client
 
 with Client(api_key="sk-...") as client:
     result = client.video.translate(
-        url="https://example.com/video.mp4",
+        file_path="./demo.mp4",
         target_lang="zh",
     )
     print(result.task_id)
@@ -22,13 +22,7 @@ with Client(api_key="sk-...") as client:
 ## Installation
 
 ```bash
-pip install cutrix-sdk
-```
-
-If you also need **local file upload**:
-
-```bash
-pip install "cutrix-sdk[upload]"
+pip install cutrix-video-translate-sdk
 ```
 
 ## Authentication
@@ -53,19 +47,21 @@ client = Client(api_key=os.environ["CUTRIX_API_KEY"])
 
 ## Translate a video
 
-Submit a translation task from a publicly accessible URL:
+Submit a translation task from a local file:
 
 ```python
 from cutrix import Client
 
 with Client(api_key="sk-...") as client:
     result = client.video.translate(
-        url="https://example.com/video.mp4",
+        file_path="./demo.mp4",   # required — local file path
         target_lang="zh",          # required — target language (BCP-47)
         source_lang="auto",        # optional — default: "auto" (auto-detect)
         task_name="my task",       # optional — human-readable label
         add_subtitle=True,         # optional — burn subtitles into output, default True
         erase_original_subtitle=False,  # optional — erase hard-coded source subtitles
+        remove_cutrix_logo=True,   # optional — maps to API field is_logo
+        # progress_callback=on_progress,  # optional — receives upload progress 0-100
     )
 
     print(result.task_id)                   # int
@@ -100,7 +96,7 @@ FAILURE = {"failed", "error", "cancelled", "canceled"}
 with Client(api_key="sk-...") as client:
     # Submit
     result = client.video.translate(
-        url="https://example.com/video.mp4",
+        file_path="./demo.mp4",
         target_lang="zh",
     )
 
@@ -139,11 +135,11 @@ with Client(api_key="sk-...") as client:
 > **Note:** `get_task()` has a built-in soft rate limit (1 call/second per client
 > instance) to prevent accidental hot-loop polling.
 
-## Translate a local file
+## Compatibility alias
 
-Requires `pip install "cutrix-sdk[upload]"`.
-
-The SDK handles the full upload flow for you: init → upload to cloud storage → complete → create task.
+`client.video.translate_file(...)` is still available as a thin alias of
+`client.video.translate(...)`. The SDK handles the full upload flow for you:
+init -> upload to cloud storage -> complete -> create task.
 
 ```python
 from cutrix import Client
@@ -174,7 +170,7 @@ from cutrix.exceptions import APIError, SDKError
 with Client(api_key="sk-...") as client:
     try:
         result = client.video.translate(
-            url="https://example.com/video.mp4",
+            file_path="./demo.mp4",
             target_lang="zh",
         )
     except AuthenticationError:
@@ -192,7 +188,7 @@ with Client(api_key="sk-...") as client:
 | `AuthenticationError` | HTTP 401 — invalid or missing API key |
 | `RateLimitError` | HTTP 429 — too many requests |
 | `APIError` | Any other HTTP error or non-zero `code` in API response |
-| `SDKError` | Local errors (e.g. file not found, missing optional dependency) |
+| `SDKError` | Local errors (e.g. file not found, missing required dependency) |
 
 `APIError` attributes: `message` (str), `status_code` (int | None), `raw_response` (any).
 

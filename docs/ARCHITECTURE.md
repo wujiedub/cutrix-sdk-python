@@ -77,22 +77,24 @@
 
 ### Client To Resource To HTTP
 
-- User calls `client.video.translate(...)`
-- `VideoResource.translate(...)` prepares request fields
-- `VideoResource.translate(...)` calls the shared HTTP helper
+- User calls `client.video.translate(file_path=...)`
+- `VideoResource.translate(...)` validates the local path and runs the upload flow
+- `VideoResource.translate(...)` maps Pythonic public parameters to the API form fields, for example `remove_cutrix_logo` -> `is_logo`
+- `VideoResource.translate(...)` calls the shared HTTP helper for the final task creation request
 - `_http.py` sends the request and parses the response
 - `VideoResource.translate(...)` converts parsed data into a Pydantic model
 - User receives a typed response object
 
 ### Local File Upload Flow
 
-- User calls `client.video.translate_file(...)`
-- `VideoResource.translate_file(...)` validates the local path
-- `VideoResource.translate_file(...)` calls `/upload_video/init`
+- User calls `client.video.translate(file_path=...)`
+- `VideoResource.translate(...)` validates the local path
+- `VideoResource.translate(...)` calls `/upload_video/init`
 - `VideoResource._upload_to_cos(...)` uploads bytes to Tencent COS with STS credentials
-- `VideoResource.translate_file(...)` calls `/upload_video/complete`
-- `VideoResource.translate_file(...)` reuses the same `/translate_video_task/create` endpoint with `upload_video_id`
-- User receives the same `VideoTranslateTaskResponse` model as URL-based creation
+- `VideoResource.translate(...)` calls `/upload_video/complete`
+- `VideoResource.translate(...)` creates `/translate_video_task/create` with `upload_video_id`
+- `VideoResource.translate_file(...)` is only a backward-compatible alias to the same local-file flow
+- User receives `VideoTranslateTaskResponse`
 
 ### Task Lookup Flow
 

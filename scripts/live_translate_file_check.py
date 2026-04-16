@@ -124,7 +124,7 @@ def main() -> int:
             timeout=args.timeout,
         )
         try:
-            result = client.video.translate_file(
+            result = client.video.translate(
                 file_path=file_path,
                 target_lang=args.target_lang,
                 source_lang=args.source_lang,

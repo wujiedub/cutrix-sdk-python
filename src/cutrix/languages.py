@@ -18,7 +18,7 @@ Example::
 from typing import Final, FrozenSet, Literal
 
 # ---------------------------------------------------------------------------
-# Type aliases – used as annotations on translate() / translate_file()
+# Type aliases – used as annotations on video translation entrypoints
 # ---------------------------------------------------------------------------
 
 SourceLanguage = Literal[

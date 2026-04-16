@@ -9,8 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 class VideoTranslateTaskResponse(BaseModel):
     """Returned by client.video.translate(...).
 
-    This represents an async translation job. Poll the task status
-    using ``task_id`` until the job completes.
+    This represents an async translation job created from a local file upload.
+    Poll the task status using ``task_id`` until the job completes.
     """
 
     model_config = ConfigDict(extra="allow")

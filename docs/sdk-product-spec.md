@@ -119,7 +119,7 @@ from cutrix import Client
 client = Client(api_key="sk-xxx")
 
 result = client.video.translate(
-    video_url="https://example.com/video.mp4",
+    file_path="./demo.mp4",
     target_language="zh",
 )
 ```

@@ -6,7 +6,7 @@
 
 ```bash
 source ~/miniconda3/etc/profile.d/conda.sh
-conda activate cutrix-sdk
+conda activate cutrix-video-translate-sdk
 python -m pip install --no-build-isolation -e ".[dev,upload]"
 ```
 
@@ -21,7 +21,7 @@ pytest
 或使用 conda 环境：
 
 ```bash
-conda run -n cutrix-sdk pytest
+conda run -n cutrix-video-translate-sdk pytest
 ```
 
 ## 类型检查
@@ -40,16 +40,6 @@ python -m ruff check src/ tests/
 
 在有真实 API Key 的情况下，可以用以下脚本端到端验证 SDK 行为。
 
-URL 翻译：
-
-```bash
-python scripts/live_translate_check.py \
-  --api-key 'your-api-key' \
-  --url 'https://www.youtube.com/shorts/b0xFhKZtTnI' \
-  --wait-timeout 600 \
-  --poll-interval 5
-```
-
 本地文件翻译：
 
 ```bash
@@ -67,7 +57,7 @@ export CUTRIX_API_KEY='your-api-key'
 export CUTRIX_BASE_URL='https://www.cutrix.cc/v1'
 ```
 
-脚本会先创建任务，再自动轮询 `client.video.get_task(...)`，直到任务进入终态或超时。
+脚本会先上传本地文件并创建任务，再自动轮询 `client.video.get_task(...)`，直到任务进入终态或超时。
 
 ## AI 协作规范
 

@@ -1,4 +1,6 @@
 import httpx
+import pytest
+from pathlib import Path
 
 from cutrix import Client
 
@@ -12,7 +14,10 @@ def test_client_attaches_video_resource() -> None:
         client.close()
 
 
-def test_client_uses_raw_authorization_value_with_custom_http_client() -> None:
+def test_client_uses_raw_authorization_value_with_custom_http_client(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -26,9 +31,23 @@ def test_client_uses_raw_authorization_value_with_custom_http_client() -> None:
 
     http_client = httpx.Client(transport=httpx.MockTransport(handler))
     client = Client(api_key="secret", http_client=http_client)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"demo")
+
+    monkeypatch.setattr(
+        client.video,
+        "_init_upload_video",
+        lambda _: type(
+            "Init",
+            (),
+            {"upload_video_id": "upload-123"},
+        )(),
+    )
+    monkeypatch.setattr(client.video, "_upload_to_cos", lambda **_: None)
+    monkeypatch.setattr(client.video, "_complete_upload_video", lambda _: None)
 
     try:
-        client.video.translate(url="https://example.com/v.mp4", target_lang="en")
+        client.video.translate(file_path=file_path, target_lang="en")
     finally:
         client.close()
 

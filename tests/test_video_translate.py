@@ -60,16 +60,58 @@ def _make_client(handler: httpx.MockTransport | None = None) -> Client:
     return Client(api_key="sk-test", http_client=httpx.Client(transport=transport))
 
 
+def _patch_upload_pipeline(
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        client.video,
+        "_init_upload_video",
+        lambda _: UploadVideoInitResponse(
+            upload_video_id="upload-123",
+            upload_cos_key="videos/demo.mp4",
+            sts=UploadVideoSTS(
+                session_token="token",
+                tmp_secret_id="secret-id",
+                tmp_secret_key="secret-key",
+                expired_time=1,
+                start_time=1,
+                bucket="bucket-123",
+                region="ap-shanghai",
+            ),
+        ),
+    )
+    monkeypatch.setattr(client.video, "_upload_to_cos", lambda **_: None)
+    monkeypatch.setattr(
+        client.video,
+        "_complete_upload_video",
+        lambda upload_video_id: UploadVideoCompleteResponse(
+            upload_video_id=upload_video_id,
+            size=123,
+            content_type="video/mp4",
+            etag="etag",
+            crc64="crc64",
+            status="completed",
+        ),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Happy-path tests
 # ---------------------------------------------------------------------------
 
 
-def test_translate_returns_typed_model() -> None:
+def test_translate_returns_typed_model(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     client = _make_client()
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
     try:
         result = client.video.translate(
-            url="https://example.com/video.mp4",
+            file_path=file_path,
             target_lang="zh",
         )
     finally:
@@ -81,7 +123,10 @@ def test_translate_returns_typed_model() -> None:
     assert result.video_duration_seconds == pytest.approx(16.767667)
 
 
-def test_translate_sends_correct_method_and_path() -> None:
+def test_translate_sends_correct_method_and_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -89,8 +134,11 @@ def test_translate_sends_correct_method_and_path() -> None:
         return httpx.Response(200, json=_SUCCESS_ENVELOPE)
 
     client = _make_client(httpx.MockTransport(handler))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
     try:
-        client.video.translate(url="https://example.com/video.mp4", target_lang="zh")
+        client.video.translate(file_path=file_path, target_lang="zh")
     finally:
         client.close()
 
@@ -100,7 +148,10 @@ def test_translate_sends_correct_method_and_path() -> None:
     assert req.url.path == "/v1/translate_video_task/create"
 
 
-def test_translate_sends_auth_header() -> None:
+def test_translate_sends_auth_header(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -108,15 +159,21 @@ def test_translate_sends_auth_header() -> None:
         return httpx.Response(200, json=_SUCCESS_ENVELOPE)
 
     client = _make_client(httpx.MockTransport(handler))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
     try:
-        client.video.translate(url="https://example.com/video.mp4", target_lang="zh")
+        client.video.translate(file_path=file_path, target_lang="zh")
     finally:
         client.close()
 
     assert captured[0].headers["Authorization"] == "sk-test"
 
 
-def test_translate_sends_required_form_fields() -> None:
+def test_translate_sends_required_form_fields(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -124,14 +181,18 @@ def test_translate_sends_required_form_fields() -> None:
         return httpx.Response(200, json=_SUCCESS_ENVELOPE)
 
     client = _make_client(httpx.MockTransport(handler))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
     try:
         client.video.translate(
-            url="https://example.com/video.mp4",
+            file_path=file_path,
             target_lang="zh",
             source_lang="en",
             task_name="my task",
             add_subtitle=False,
             erase_original_subtitle=True,
+            remove_cutrix_logo=False,
         )
     finally:
         client.close()
@@ -140,15 +201,19 @@ def test_translate_sends_required_form_fields() -> None:
     assert "multipart/form-data" in content_type
 
     body = captured[0].read().decode()
-    assert "https://example.com/video.mp4" in body
+    assert "upload-123" in body
     assert "zh" in body
     assert "en" in body
     assert "my task" in body
+    assert 'name="is_logo"' in body
     assert "false" in body   # add_subtitle=False
     assert "true" in body    # erase_original_subtitle=True
 
 
-def test_translate_source_lang_defaults_to_auto() -> None:
+def test_translate_source_lang_defaults_to_auto(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -156,8 +221,11 @@ def test_translate_source_lang_defaults_to_auto() -> None:
         return httpx.Response(200, json=_SUCCESS_ENVELOPE)
 
     client = _make_client(httpx.MockTransport(handler))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
     try:
-        client.video.translate(url="https://example.com/video.mp4", target_lang="zh")
+        client.video.translate(file_path=file_path, target_lang="zh")
     finally:
         client.close()
 
@@ -165,7 +233,7 @@ def test_translate_source_lang_defaults_to_auto() -> None:
     assert "auto" in body
 
 
-def test_translate_file_uploads_then_creates_task(
+def test_translate_file_alias_uploads_then_creates_task(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -335,14 +403,20 @@ def test_get_task_rate_limits_high_frequency_calls(monkeypatch: pytest.MonkeyPat
 # ---------------------------------------------------------------------------
 
 
-def test_translate_maps_authentication_errors() -> None:
+def test_translate_maps_authentication_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     transport = httpx.MockTransport(
         lambda _: httpx.Response(401, json={"error": {"message": "Invalid API key"}})
     )
     client = Client(api_key="bad-key", http_client=httpx.Client(transport=transport))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
     try:
         with pytest.raises(AuthenticationError) as exc_info:
-            client.video.translate(url="https://example.com/video.mp4", target_lang="zh")
+            client.video.translate(file_path=file_path, target_lang="zh")
     finally:
         client.close()
 
@@ -350,14 +424,20 @@ def test_translate_maps_authentication_errors() -> None:
     assert exc_info.value.message == "Invalid API key"
 
 
-def test_translate_maps_rate_limit_errors() -> None:
+def test_translate_maps_rate_limit_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     transport = httpx.MockTransport(
         lambda _: httpx.Response(429, json={"message": "Too many requests"})
     )
     client = Client(api_key="sk-test", http_client=httpx.Client(transport=transport))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
     try:
         with pytest.raises(RateLimitError) as exc_info:
-            client.video.translate(url="https://example.com/video.mp4", target_lang="zh")
+            client.video.translate(file_path=file_path, target_lang="zh")
     finally:
         client.close()
 
@@ -365,7 +445,10 @@ def test_translate_maps_rate_limit_errors() -> None:
     assert exc_info.value.message == "Too many requests"
 
 
-def test_translate_raises_on_nonzero_api_code() -> None:
+def test_translate_raises_on_nonzero_api_code(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A 200 response with code != 0 should raise APIError."""
     transport = httpx.MockTransport(
         lambda _: httpx.Response(
@@ -373,9 +456,12 @@ def test_translate_raises_on_nonzero_api_code() -> None:
         )
     )
     client = Client(api_key="sk-test", http_client=httpx.Client(transport=transport))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
     try:
         with pytest.raises(APIError) as exc_info:
-            client.video.translate(url="https://example.com/video.mp4", target_lang="zh")
+            client.video.translate(file_path=file_path, target_lang="zh")
     finally:
         client.close()
 

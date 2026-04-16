@@ -12,7 +12,7 @@ DEFAULT_BASE_URL = "https://www.cutrix.cc/v1"
 DEFAULT_TIMEOUT = 30.0
 
 try:
-    _sdk_version = version("cutrix-sdk")
+    _sdk_version = version("cutrix-video-translate-sdk")
 except PackageNotFoundError:
     _sdk_version = "unknown"
 
