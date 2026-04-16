@@ -1,9 +1,18 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Callable
+from typing import Callable, Final
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+FAILED_CODE_MESSAGES: Final[dict[str, str]] = {
+    "2001": "Automatic language detection failed. Please select the source language manually and try again.",
+    "2002": "No audio was detected. Please make sure the video contains an audio track.",
+    "2003": "No video was detected. Please make sure the file contains video content.",
+    "2004": "Unknown error. Please try again later or contact support.",
+    "2005": "The source and target languages are the same, so translation is not needed.",
+}
 
 
 class VideoTranslateTaskResponse(BaseModel):
@@ -77,6 +86,13 @@ class VideoTaskDetailResponse(BaseModel):
     def task_id(self) -> int:
         """Alias for ``id``, consistent with :attr:`VideoTranslateTaskResponse.task_id`."""
         return self.id
+
+    @property
+    def failed_message(self) -> str | None:
+        """Human-readable message for ``failed_code`` when known."""
+        if self.failed_code is None:
+            return None
+        return FAILED_CODE_MESSAGES.get(str(self.failed_code))
 
 
 UploadProgressCallback = Callable[[int], None]

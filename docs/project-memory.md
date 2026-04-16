@@ -32,8 +32,11 @@
 - 规则已明确要求 HTTP 逻辑集中在 `_http.py`，响应默认使用 `pydantic` 模型
 - `UploadVideoSTS` 字段已改为 snake_case（通过 `Field(alias=...)` 兼容 API 响应）
 - `VideoTaskDetailResponse` 新增 `task_id` property 与 `VideoTranslateTaskResponse.task_id` 对齐
+- `VideoTaskDetailResponse` 现提供 `failed_message` property，并通过 `FAILED_CODE_MESSAGES` 暴露已知任务失败码映射
 - `cos-python-sdk-v5` 已改为默认依赖，安装 SDK 时会一并安装
 - 包含 `py.typed` 标记文件，支持 PEP 561 下游类型检查
+- README 已补充支持的源语言和目标语言列表，并说明可通过 `SOURCE_LANGUAGES` / `TARGET_LANGUAGES` 运行时读取
+- 当前文档和 live check 脚本已按真实状态值收敛：成功终态为 `succeed`，失败终态为 `failed`
 
 ## 推荐下一步开发顺序
 
@@ -112,6 +115,9 @@ print(task.output_video_path)
 - 2026-04-16：将未发布版本号重置为 `0.0.1`，清理错误的 `0.1.0` 已发布表述
 - 2026-04-16：将 `cos-python-sdk-v5` 从 optional extra 改为默认依赖，安装 `cutrix-video-translate-sdk` 即包含本地上传所需依赖
 - 2026-04-16：公开 `remove_cutrix_logo` 参数，SDK 内部继续向 API 传 `is_logo`
+- 2026-04-16：README 新增支持的源语言 / 目标语言列表，以及 `SOURCE_LANGUAGES` / `TARGET_LANGUAGES` 使用示例
+- 2026-04-16：修正任务状态枚举，确认成功终态为 `succeed`、失败终态为 `failed`，并同步更新 README 与 live check 脚本
+- 2026-04-16：新增任务失败码映射 `FAILED_CODE_MESSAGES`，并为 `VideoTaskDetailResponse` 提供 `failed_message` 属性
 
 ## 约束与约定
 

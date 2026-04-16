@@ -72,6 +72,81 @@ with Client(api_key="sk-...") as client:
 `translate()` returns immediately with a `task_id`. The actual translation runs
 asynchronously — use `get_task()` to poll for completion.
 
+## Supported languages
+
+You can inspect supported language codes at runtime:
+
+```python
+from cutrix import SOURCE_LANGUAGES, TARGET_LANGUAGES
+
+print(sorted(SOURCE_LANGUAGES))
+print(sorted(TARGET_LANGUAGES))
+```
+
+Supported source languages (`source_lang`):
+
+| Code | Language |
+|---|---|
+| `auto` | Auto-detect |
+| `zh` | Chinese (Mandarin) |
+| `en` | English |
+| `yue` | Cantonese |
+| `ar` | Arabic |
+| `cs` | Czech |
+| `da` | Danish |
+| `de` | German |
+| `el` | Greek |
+| `es` | Spanish |
+| `fa` | Persian |
+| `fi` | Finnish |
+| `fil` | Filipino |
+| `fr` | French |
+| `hi` | Hindi |
+| `hu` | Hungarian |
+| `id` | Indonesian |
+| `it` | Italian |
+| `ja` | Japanese |
+| `ko` | Korean |
+| `mk` | Macedonian |
+| `ms` | Malay |
+| `nl` | Dutch |
+| `pl` | Polish |
+| `pt` | Portuguese |
+| `ro` | Romanian |
+| `ru` | Russian |
+| `sv` | Swedish |
+| `th` | Thai |
+| `tr` | Turkish |
+| `vi` | Vietnamese |
+
+Supported target languages (`target_lang`):
+
+| Code | Language |
+|---|---|
+| `zh` | Chinese (Mandarin) |
+| `en` | English |
+| `ar` | Arabic |
+| `da` | Danish |
+| `de` | German |
+| `el` | Greek |
+| `es` | Spanish |
+| `fi` | Finnish |
+| `fr` | French |
+| `he` | Hebrew |
+| `hi` | Hindi |
+| `it` | Italian |
+| `ja` | Japanese |
+| `ko` | Korean |
+| `ms` | Malay |
+| `nl` | Dutch |
+| `no` | Norwegian |
+| `pl` | Polish |
+| `pt` | Portuguese |
+| `ru` | Russian |
+| `sv` | Swedish |
+| `sw` | Swahili |
+| `tr` | Turkish |
+
 ## Poll task status
 
 Translation tasks run asynchronously. After submitting, poll `get_task()` until
@@ -81,17 +156,15 @@ the task reaches a terminal state:
 |---|---|
 | `pending` | Task is queued, waiting to be picked up |
 | `started` | Processing is in progress |
-| `completed` / `success` / `finished` | Translation finished successfully — `output_video_path` is available |
+| `succeed` | Translation finished successfully — `output_video_path` is available |
 | `failed` | Task failed — check `failed_code` for the reason |
-| `error` | Internal error |
-| `cancelled` / `canceled` | Task was cancelled |
 
 ```python
 import time
 from cutrix import Client
 
-SUCCESS = {"completed", "success", "finished"}
-FAILURE = {"failed", "error", "cancelled", "canceled"}
+SUCCESS = {"succeed"}
+FAILURE = {"failed"}
 
 with Client(api_key="sk-...") as client:
     # Submit
@@ -110,6 +183,7 @@ with Client(api_key="sk-...") as client:
             break
         if task.status in FAILURE:
             print("failed, code:", task.failed_code)
+            print("failed, message:", task.failed_message)
             break
 
         time.sleep(5)
@@ -128,12 +202,31 @@ with Client(api_key="sk-...") as client:
 | `input_video_duration` | `float \| None` | Source video length in seconds |
 | `name` | `str \| None` | Task label |
 | `failed_code` | `int \| str \| None` | Error code when `status` is `failed` |
+| `failed_message` | `str \| None` | SDK-provided human-readable message for known `failed_code` values |
 | `created_at` | `datetime \| None` | Task creation time (UTC) |
 | `estimate_finish_time` | `datetime \| None` | Estimated completion time (UTC) |
 | `finished_at` | `datetime \| None` | Actual completion time (UTC) |
 
 > **Note:** `get_task()` has a built-in soft rate limit (1 call/second per client
 > instance) to prevent accidental hot-loop polling.
+
+Known `failed_code` values:
+
+| Code | Message |
+|---|---|
+| `2001` | Automatic language detection failed. Please select the source language manually and try again. |
+| `2002` | No audio was detected. Please make sure the video contains an audio track. |
+| `2003` | No video was detected. Please make sure the file contains video content. |
+| `2004` | Unknown error. Please try again later or contact support. |
+| `2005` | The source and target languages are the same, so translation is not needed. |
+
+You can also access the raw mapping at runtime:
+
+```python
+from cutrix import FAILED_CODE_MESSAGES
+
+print(FAILED_CODE_MESSAGES["2002"])
+```
 
 ## Compatibility alias
 

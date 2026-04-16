@@ -10,8 +10,8 @@ from typing import Any
 
 from cutrix import Client
 
-SUCCESS_STATUSES = {"completed", "success", "finished"}
-FAILURE_STATUSES = {"failed", "error", "cancelled", "canceled"}
+SUCCESS_STATUSES = {"succeed"}
+FAILURE_STATUSES = {"failed"}
 
 
 def parse_args() -> argparse.Namespace:
