@@ -8,6 +8,7 @@
 
 ## [Unreleased]
 
+- `src/cutrix/languages.py`、`tests/test_languages.py`、`README.md`、`docs/project-memory.md`：为 `target_lang` 新增 `id`、`th`、`vi` 三个目标语言，并同步更新公开语言列表与数量说明
 - `src/cutrix/models/video.py`、`src/cutrix/__init__.py`、`src/cutrix/models/__init__.py`、`src/cutrix_sdk/__init__.py`、`tests/test_video_translate.py`、`README.md`、`docs/project-memory.md`：新增 `FAILED_CODE_MESSAGES` 失败码映射，并为 `VideoTaskDetailResponse` 提供 `failed_message` 属性
 - `README.md`、`scripts/live_translate_file_check.py`：修正任务状态判断，成功终态改为 `succeed`，失败终态收敛为 `failed`，删除不存在的 `error` / `cancelled` / `canceled` / `completed` / `success` / `finished` 状态说明
 - `README.md`：新增支持的源语言和目标语言列表，并补充 `SOURCE_LANGUAGES` / `TARGET_LANGUAGES` 运行时常量示例
@@ -20,7 +21,7 @@
 - 兼容性：需要注意（未发布阶段调整创建任务入口，不再支持 URL 创建）
 - `README.md`：在"Poll task status"章节补充任务状态说明表（pending / started / succeed / failed），并更新轮询示例使用具名常量集合；修正 `get_task()` 字段表中 `output_video_path` 和时间字段的描述
 - `scripts/live_translate_file_check.py`：所有 `print()` 调用加 `flush=True`，解决 stdout 非 TTY 时输出被缓冲的问题；轮询结束后正确区分成功/失败，`ok` 字段和 exit code 随终态变化
-- `src/cutrix/languages.py`：新增 `SOURCE_LANGUAGES`（31 个语言码，含 `"auto"`）和 `TARGET_LANGUAGES`（23 个语言码）两个 `FrozenSet[str]` 常量，以及对应的 `SourceLanguage` / `TargetLanguage` `Literal` 类型别名，供 IDE 自动补全使用
+- `src/cutrix/languages.py`：新增 `SOURCE_LANGUAGES`（31 个语言码，含 `"auto"`）和 `TARGET_LANGUAGES`（26 个语言码）两个 `FrozenSet[str]` 常量，以及对应的 `SourceLanguage` / `TargetLanguage` `Literal` 类型别名，供 IDE 自动补全使用
 - `src/cutrix/__init__.py`：将 `SOURCE_LANGUAGES`、`TARGET_LANGUAGES`、`SourceLanguage`、`TargetLanguage` 加入公共导出
 - `src/cutrix/resources/video.py`：更新 `translate()`、`translate_file()` 文档字符串，引用新语言常量
 - `tests/test_languages.py`：新增 16 条测试，覆盖 frozenset 成员校验、Literal 与 frozenset 一致性、公共导出正确性

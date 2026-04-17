@@ -134,6 +134,7 @@ Supported target languages (`target_lang`):
 | `fr` | French |
 | `he` | Hebrew |
 | `hi` | Hindi |
+| `id` | Indonesian |
 | `it` | Italian |
 | `ja` | Japanese |
 | `ko` | Korean |
@@ -145,7 +146,9 @@ Supported target languages (`target_lang`):
 | `ru` | Russian |
 | `sv` | Swedish |
 | `sw` | Swahili |
+| `th` | Thai |
 | `tr` | Turkish |
+| `vi` | Vietnamese |
 
 ## Poll task status
 

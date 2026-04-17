@@ -67,6 +67,7 @@ TargetLanguage = Literal[
     "fr",   # French
     "he",   # Hebrew
     "hi",   # Hindi
+    "id",   # Indonesian
     "it",   # Italian
     "ja",   # Japanese
     "ko",   # Korean
@@ -78,7 +79,9 @@ TargetLanguage = Literal[
     "ru",   # Russian
     "sv",   # Swedish
     "sw",   # Swahili
+    "th",   # Thai
     "tr",   # Turkish
+    "vi",   # Vietnamese
 ]
 
 # ---------------------------------------------------------------------------

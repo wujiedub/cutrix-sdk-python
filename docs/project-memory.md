@@ -118,6 +118,7 @@ print(task.output_video_path)
 - 2026-04-16：README 新增支持的源语言 / 目标语言列表，以及 `SOURCE_LANGUAGES` / `TARGET_LANGUAGES` 使用示例
 - 2026-04-16：修正任务状态枚举，确认成功终态为 `succeed`、失败终态为 `failed`，并同步更新 README 与 live check 脚本
 - 2026-04-16：新增任务失败码映射 `FAILED_CODE_MESSAGES`，并为 `VideoTaskDetailResponse` 提供 `failed_message` 属性
+- 2026-04-17：为 `target_lang` 新增 `id`、`th`、`vi` 三个目标语言
 
 ## 约束与约定
 
@@ -136,5 +137,5 @@ print(task.output_video_path)
 - 当前错误模型仍是 MVP 级别（缺少 APIConnectionError、APITimeoutError 等网络层错误）
 - 当前本地文件上传依赖腾讯 COS Python SDK `cos-python-sdk-v5`（已改为默认依赖）
 - 当前版本 `0.0.1`，尚未发布到 PyPI；后续改动积累在 `docs/CHANGELOG.md` 的 `[Unreleased]` 区块，真正发版时再创建版本条目并 bump `pyproject.toml`
-- 已新增 `src/cutrix/languages.py`，暴露 `SOURCE_LANGUAGES`（31 个，含 `"auto"`）和 `TARGET_LANGUAGES`（23 个）常量及对应 `Literal` 类型别名
+- 已新增 `src/cutrix/languages.py`，暴露 `SOURCE_LANGUAGES`（31 个，含 `"auto"`）和 `TARGET_LANGUAGES`（26 个）常量及对应 `Literal` 类型别名
 - 虽然本地开发与测试导入路径已适配，但首次安装运行时依然依赖环境内已有基础打包工具 `setuptools`
