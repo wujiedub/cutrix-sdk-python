@@ -8,6 +8,7 @@
 
 ## [Unreleased]
 
+- `pyproject.toml`、`DEVELOPMENT.md`、`.github/workflows/publish.yml`、`docs/project-memory.md`：切换到 `setuptools-scm` 基于 Git tag 自动管理版本，新增 `publish` 依赖组、`python -m build` / `twine` 发布流程和 GitHub Actions 自动发布配置
 - `src/cutrix/languages.py`、`tests/test_languages.py`、`README.md`、`docs/project-memory.md`：为 `target_lang` 新增 `id`、`th`、`vi` 三个目标语言，并同步更新公开语言列表与数量说明
 - `src/cutrix/models/video.py`、`src/cutrix/__init__.py`、`src/cutrix/models/__init__.py`、`src/cutrix_sdk/__init__.py`、`tests/test_video_translate.py`、`README.md`、`docs/project-memory.md`：新增 `FAILED_CODE_MESSAGES` 失败码映射，并为 `VideoTaskDetailResponse` 提供 `failed_message` 属性
 - `README.md`、`scripts/live_translate_file_check.py`：修正任务状态判断，成功终态改为 `succeed`，失败终态收敛为 `failed`，删除不存在的 `error` / `cancelled` / `canceled` / `completed` / `success` / `finished` 状态说明
