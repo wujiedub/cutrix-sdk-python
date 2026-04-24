@@ -4,10 +4,20 @@
 
 ## 环境搭建
 
+开发环境：
+
 ```bash
 source ~/miniconda3/etc/profile.d/conda.sh
-conda activate cutrix-video-translate-sdk
-python -m pip install --no-build-isolation -e ".[dev,upload]"
+conda activate cutrix-sdk
+python -m pip install --no-build-isolation -e ".[dev]"
+```
+
+发布环境：
+
+```bash
+source ~/miniconda3/etc/profile.d/conda.sh
+conda activate cutrix-sdk-publish
+python -m pip install --no-build-isolation -e ".[publish]"
 ```
 
 仓库使用 `src/` 布局。`--no-build-isolation` 在离线或受限环境中可避免 pip 联网拉取构建依赖。
@@ -21,7 +31,7 @@ pytest
 或使用 conda 环境：
 
 ```bash
-conda run -n cutrix-video-translate-sdk pytest
+conda run -n cutrix-sdk pytest
 ```
 
 ## 类型检查
@@ -35,6 +45,28 @@ python -m mypy src/
 ```bash
 python -m ruff check src/ tests/
 ```
+
+## Build And Publish
+
+打包：
+
+```bash
+conda run -n cutrix-sdk-publish python -m build
+```
+
+上传到 TestPyPI：
+
+```bash
+conda run -n cutrix-sdk-publish python -m twine upload --repository testpypi dist/*
+```
+
+上传到 PyPI：
+
+```bash
+conda run -n cutrix-sdk-publish python -m twine upload dist/*
+```
+
+`setuptools-scm` 会根据 Git tag 自动生成版本号。推荐 tag 格式为 `v0.0.1`。
 
 ## Live API Check
 

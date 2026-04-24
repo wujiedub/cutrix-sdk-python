@@ -17,7 +17,7 @@
 
 ## 当前代码状态
 
-- 已有第一版 `cutrix` 主包骨架（当前版本 `0.0.1`，尚未发布）
+- 已有第一版 `cutrix` 主包骨架，版本改由 Git tag + `setuptools-scm` 自动生成
 - Python 分发包名为 `cutrix-video-translate-sdk`，运行时导入包名仍为 `cutrix`
 - 已有 `Client`、集中式 `_http.py`、`VideoResource` 和 `pydantic` 响应模型
 - 已保留 `cutrix_sdk` 兼容导出层
@@ -32,8 +32,13 @@
 - 规则已明确要求 HTTP 逻辑集中在 `_http.py`，响应默认使用 `pydantic` 模型
 - `UploadVideoSTS` 字段已改为 snake_case（通过 `Field(alias=...)` 兼容 API 响应）
 - `VideoTaskDetailResponse` 新增 `task_id` property 与 `VideoTranslateTaskResponse.task_id` 对齐
+- `VideoTaskDetailResponse` 现提供 `failed_message` property，并通过 `FAILED_CODE_MESSAGES` 暴露已知任务失败码映射
 - `cos-python-sdk-v5` 已改为默认依赖，安装 SDK 时会一并安装
 - 包含 `py.typed` 标记文件，支持 PEP 561 下游类型检查
+- README 已补充支持的源语言和目标语言列表，并说明可通过 `SOURCE_LANGUAGES` / `TARGET_LANGUAGES` 运行时读取
+- 当前文档和 live check 脚本已按真实状态值收敛：成功终态为 `succeed`，失败终态为 `failed`
+- 当前打包配置已切换到 `pyproject.toml` + `setuptools` + `setuptools-scm`，支持 `python -m build`
+- 已增加 `publish` 依赖组（`build`、`twine`）和 GitHub Actions tag 发布工作流
 
 ## 推荐下一步开发顺序
 
@@ -112,6 +117,11 @@ print(task.output_video_path)
 - 2026-04-16：将未发布版本号重置为 `0.0.1`，清理错误的 `0.1.0` 已发布表述
 - 2026-04-16：将 `cos-python-sdk-v5` 从 optional extra 改为默认依赖，安装 `cutrix-video-translate-sdk` 即包含本地上传所需依赖
 - 2026-04-16：公开 `remove_cutrix_logo` 参数，SDK 内部继续向 API 传 `is_logo`
+- 2026-04-16：README 新增支持的源语言 / 目标语言列表，以及 `SOURCE_LANGUAGES` / `TARGET_LANGUAGES` 使用示例
+- 2026-04-16：修正任务状态枚举，确认成功终态为 `succeed`、失败终态为 `failed`，并同步更新 README 与 live check 脚本
+- 2026-04-16：新增任务失败码映射 `FAILED_CODE_MESSAGES`，并为 `VideoTaskDetailResponse` 提供 `failed_message` 属性
+- 2026-04-17：为 `target_lang` 新增 `id`、`th`、`vi` 三个目标语言
+- 2026-04-17：打包配置切换到 `setuptools-scm`，版本不再手写；新增 `publish` 依赖组和基于 tag 的 GitHub Actions 自动发布流程
 
 ## 约束与约定
 
@@ -129,6 +139,6 @@ print(task.output_video_path)
 - 当前只有同步客户端，没有异步客户端（AsyncClient 是未来目标，不是当前要求）
 - 当前错误模型仍是 MVP 级别（缺少 APIConnectionError、APITimeoutError 等网络层错误）
 - 当前本地文件上传依赖腾讯 COS Python SDK `cos-python-sdk-v5`（已改为默认依赖）
-- 当前版本 `0.0.1`，尚未发布到 PyPI；后续改动积累在 `docs/CHANGELOG.md` 的 `[Unreleased]` 区块，真正发版时再创建版本条目并 bump `pyproject.toml`
-- 已新增 `src/cutrix/languages.py`，暴露 `SOURCE_LANGUAGES`（31 个，含 `"auto"`）和 `TARGET_LANGUAGES`（23 个）常量及对应 `Literal` 类型别名
+- 发布版本不再手写在 `pyproject.toml`；由 Git tag（如 `v0.0.1`）驱动 `setuptools-scm` 自动生成
+- 已新增 `src/cutrix/languages.py`，暴露 `SOURCE_LANGUAGES`（31 个，含 `"auto"`）和 `TARGET_LANGUAGES`（26 个）常量及对应 `Literal` 类型别名
 - 虽然本地开发与测试导入路径已适配，但首次安装运行时依然依赖环境内已有基础打包工具 `setuptools`

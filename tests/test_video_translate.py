@@ -7,6 +7,7 @@ import pytest
 from cutrix import (
     AuthenticationError,
     Client,
+    FAILED_CODE_MESSAGES,
     RateLimitError,
     SDKError,
     UploadVideoCompleteResponse,
@@ -344,6 +345,39 @@ def test_get_task_returns_typed_model() -> None:
     assert result.status == "pending"
     assert result.target_lang == "zh"
     assert result.input_video_duration == pytest.approx(16.767667)
+    assert result.failed_message is None
+
+
+def test_get_task_exposes_failed_message_for_known_failed_code() -> None:
+    envelope = {
+        **_TASK_DETAIL_ENVELOPE,
+        "detail": {
+            **_TASK_DETAIL_ENVELOPE["detail"],
+            "status": "failed",
+            "failed_code": 2002,
+        },
+    }
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=envelope))
+    client = Client(api_key="sk-test", http_client=httpx.Client(transport=transport))
+    try:
+        result = client.video.get_task(task_id=945)
+    finally:
+        client.close()
+
+    assert result.failed_code == 2002
+    assert result.failed_message == (
+        "No audio was detected. Please make sure the video contains an audio track."
+    )
+
+
+def test_failed_code_messages_export_contains_known_codes() -> None:
+    assert FAILED_CODE_MESSAGES["2001"] == (
+        "Automatic language detection failed. Please select the source language manually "
+        "and try again."
+    )
+    assert FAILED_CODE_MESSAGES["2005"] == (
+        "The source and target languages are the same, so translation is not needed."
+    )
 
 
 def test_get_task_sends_correct_method_path_and_form_data() -> None:

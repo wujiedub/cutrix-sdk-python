@@ -40,6 +40,9 @@ class TestTargetLanguages:
         assert "sw" in TARGET_LANGUAGES   # Swahili
         assert "no" in TARGET_LANGUAGES   # Norwegian
         assert "he" in TARGET_LANGUAGES   # Hebrew
+        assert "id" in TARGET_LANGUAGES   # Indonesian
+        assert "th" in TARGET_LANGUAGES   # Thai
+        assert "vi" in TARGET_LANGUAGES   # Vietnamese
 
     def test_is_frozenset(self) -> None:
         assert isinstance(TARGET_LANGUAGES, frozenset)
