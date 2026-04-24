@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [0.0.3] [2026-04-24] - 发布 v0.0.3
+
 - `src/cutrix/resources/video.py`、`tests/test_video_translate.py`、`README.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：恢复 URL 创建任务能力，`client.video.translate(...)` 支持 `file_path` / `url` 互斥二选一，并直接调用 `/translate_video_task/create`
 - `src/cutrix/resources/video.py`、`tests/test_video_translate.py`、`README.md`：`client.video.translate(...)` / `translate_file(...)` 新增可选参数 `remove_background_audio`（默认 `False`），映射到创建任务字段 `remove_background_audio`
 - `scripts/live_translate_url_check.py`、`tests/test_live_translate_url_check.py`、`DEVELOPMENT.md`：新增 URL live-check 脚本与测试，支持 URL 创建任务并自动轮询终态
