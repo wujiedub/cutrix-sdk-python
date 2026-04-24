@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+- `src/cutrix/resources/video.py`、`tests/test_video_translate.py`、`README.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：恢复 URL 创建任务能力，`client.video.translate(...)` 支持 `file_path` / `url` 互斥二选一，并直接调用 `/translate_video_task/create`
+- `src/cutrix/resources/video.py`、`tests/test_video_translate.py`、`README.md`：`client.video.translate(...)` / `translate_file(...)` 新增可选参数 `remove_background_audio`（默认 `False`），映射到创建任务字段 `remove_background_audio`
+- `scripts/live_translate_url_check.py`、`tests/test_live_translate_url_check.py`、`DEVELOPMENT.md`：新增 URL live-check 脚本与测试，支持 URL 创建任务并自动轮询终态
+- 兼容性：兼容
+
 ## [0.0.2] [2026-04-17] - 发布 v0.0.2
 
 - `pyproject.toml`、`DEVELOPMENT.md`、`.github/workflows/publish.yml`、`docs/project-memory.md`：切换到 `setuptools-scm` 基于 Git tag 自动管理版本，新增 `publish` 依赖组、`python -m build` / `twine` 发布流程和 GitHub Actions 自动发布配置

@@ -47,20 +47,23 @@ client = Client(api_key=os.environ["CUTRIX_API_KEY"])
 
 ## Translate a video
 
-Submit a translation task from a local file:
+Submit a translation task from either a local file or a public URL (exactly one
+must be provided):
 
 ```python
 from cutrix import Client
 
 with Client(api_key="sk-...") as client:
     result = client.video.translate(
-        file_path="./demo.mp4",   # required — local file path
+        file_path="./demo.mp4",   # optional — local file path (exclusive with url)
+        # url="https://example.com/demo.mp4",  # optional — public video URL
         target_lang="zh",          # required — target language (BCP-47)
         source_lang="auto",        # optional — default: "auto" (auto-detect)
         task_name="my task",       # optional — human-readable label
         add_subtitle=True,         # optional — burn subtitles into output, default True
         erase_original_subtitle=False,  # optional — erase hard-coded source subtitles
         remove_cutrix_logo=True,   # optional — maps to API field is_logo
+        remove_background_audio=False,  # optional — maps to API field remove_background_audio
         # progress_callback=on_progress,  # optional — receives upload progress 0-100
     )
 
@@ -68,6 +71,11 @@ with Client(api_key="sk-...") as client:
     print(result.required_minutes)          # int   — estimated quota cost
     print(result.video_duration_seconds)    # float — source video duration
 ```
+
+Supported URL platforms include YouTube, TikTok, Bilibili, and X.
+
+For URL-based tasks, the maximum supported source video duration is 15 minutes
+(900 seconds). Longer videos are rejected by the service.
 
 `translate()` returns immediately with a `task_id`. The actual translation runs
 asynchronously — use `get_task()` to poll for completion.

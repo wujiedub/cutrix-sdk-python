@@ -194,6 +194,7 @@ def test_translate_sends_required_form_fields(
             add_subtitle=False,
             erase_original_subtitle=True,
             remove_cutrix_logo=False,
+            remove_background_audio=True,
         )
     finally:
         client.close()
@@ -207,8 +208,10 @@ def test_translate_sends_required_form_fields(
     assert "en" in body
     assert "my task" in body
     assert 'name="is_logo"' in body
+    assert 'name="remove_background_audio"' in body
     assert "false" in body   # add_subtitle=False
     assert "true" in body    # erase_original_subtitle=True
+    assert '\r\n\r\ntrue\r\n' in body  # remove_background_audio=True
 
 
 def test_translate_source_lang_defaults_to_auto(
@@ -232,6 +235,8 @@ def test_translate_source_lang_defaults_to_auto(
 
     body = captured[0].read().decode()
     assert "auto" in body
+    assert 'name="remove_background_audio"' in body
+    assert '\r\n\r\nfalse\r\n' in body
 
 
 def test_translate_file_alias_uploads_then_creates_task(
@@ -330,6 +335,69 @@ def test_translate_file_raises_when_local_file_is_missing(tmp_path: Path) -> Non
         client.close()
 
     assert str(missing) in str(exc_info.value)
+
+
+def test_translate_url_creates_task_directly() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_SUCCESS_ENVELOPE)
+
+    client = _make_client(httpx.MockTransport(handler))
+    try:
+        result = client.video.translate(url="https://example.com/demo.mp4", target_lang="zh")
+    finally:
+        client.close()
+
+    assert isinstance(result, VideoTranslateTaskResponse)
+    assert len(captured) == 1
+    assert captured[0].url.path == "/v1/translate_video_task/create"
+    create_body = captured[0].read().decode()
+    assert "https://example.com/demo.mp4" in create_body
+    assert 'name="upload_video_id"' in create_body
+
+
+def test_translate_raises_when_file_and_url_both_provided(tmp_path: Path) -> None:
+    client = _make_client()
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
+    try:
+        with pytest.raises(SDKError):
+            client.video.translate(
+                file_path=file_path,
+                url="https://example.com/demo.mp4",
+                target_lang="zh",
+            )
+    finally:
+        client.close()
+
+
+def test_translate_raises_when_file_and_url_are_both_missing() -> None:
+    client = _make_client()
+    try:
+        with pytest.raises(SDKError):
+            client.video.translate(target_lang="zh")
+    finally:
+        client.close()
+
+
+def test_translate_url_does_not_call_metainfo_endpoint() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_SUCCESS_ENVELOPE)
+
+    client = _make_client(httpx.MockTransport(handler))
+    try:
+        result = client.video.translate(url="https://example.com/long.mp4", target_lang="zh")
+    finally:
+        client.close()
+
+    assert isinstance(result, VideoTranslateTaskResponse)
+    assert len(captured) == 1
+    assert captured[0].url.path == "/v1/translate_video_task/create"
 
 
 def test_get_task_returns_typed_model() -> None:

@@ -77,8 +77,10 @@
 
 ### Client To Resource To HTTP
 
-- User calls `client.video.translate(file_path=...)`
-- `VideoResource.translate(...)` validates the local path and runs the upload flow
+- User calls `client.video.translate(file_path=...)` or `client.video.translate(url=...)`
+- `VideoResource.translate(...)` enforces exactly one of `file_path` or `url`
+- In local-file mode, `VideoResource.translate(...)` validates the local path and runs the upload flow
+- In URL mode, `VideoResource.translate(...)` directly submits `/translate_video_task/create` with the URL
 - `VideoResource.translate(...)` maps Pythonic public parameters to the API form fields, for example `remove_cutrix_logo` -> `is_logo`
 - `VideoResource.translate(...)` calls the shared HTTP helper for the final task creation request
 - `_http.py` sends the request and parses the response
@@ -94,6 +96,12 @@
 - `VideoResource.translate(...)` calls `/upload_video/complete`
 - `VideoResource.translate(...)` creates `/translate_video_task/create` with `upload_video_id`
 - `VideoResource.translate_file(...)` is only a backward-compatible alias to the same local-file flow
+- User receives `VideoTranslateTaskResponse`
+
+### URL Create Flow
+
+- User calls `client.video.translate(url=...)`
+- `VideoResource.translate(...)` calls `POST /translate_video_task/create` with the URL directly
 - User receives `VideoTranslateTaskResponse`
 
 ### Task Lookup Flow

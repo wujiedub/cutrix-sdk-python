@@ -91,6 +91,19 @@ export CUTRIX_BASE_URL='https://www.cutrix.cc/v1'
 
 脚本会先上传本地文件并创建任务，再自动轮询 `client.video.get_task(...)`，直到任务进入终态或超时。
 
+URL 翻译：
+
+```bash
+python scripts/live_translate_url_check.py \
+  --api-key 'your-api-key' \
+  --url 'https://example.com/demo.mp4' \
+  --wait-timeout 600 \
+  --poll-interval 5
+```
+
+该脚本会先走 URL 元信息预检（含 15 分钟时长限制），创建任务后自动轮询
+`client.video.get_task(...)`，直到任务进入终态或超时。
+
 ## AI 协作规范
 
 后续 AI 开发默认遵循以下文档：

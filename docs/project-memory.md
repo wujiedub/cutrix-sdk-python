@@ -22,10 +22,12 @@
 - 已有 `Client`、集中式 `_http.py`、`VideoResource` 和 `pydantic` 响应模型
 - 已保留 `cutrix_sdk` 兼容导出层
 - 已有 `pytest` 测试骨架，覆盖资源装配、Bearer Token 和视频翻译路径
-- 创建任务现在只支持本地文件上传链路：初始化上传、COS 上传、上传完成回调、再创建翻译任务
+- 创建任务支持本地文件或 URL 两种入口（互斥二选一）
+- URL 创建任务走与本地上传一致的创建接口（`/translate_video_task/create`），由服务端处理 URL 合法性与时长限制
 - 已支持通过 `client.video.get_task(task_id=...)` 获取单个任务详情
 - `get_task(...)` 内部带有轻量节流，避免同一客户端实例超高频轮询状态
 - 当前保留 `scripts/live_translate_file_check.py`，会在创建任务后自动轮询 `get_task(...)`，直到终态或超时
+- 已新增 `scripts/live_translate_url_check.py`，用于真实验证 URL 创建任务链路，并自动轮询 `get_task(...)` 到终态
 - 已建立 AI 开发规则、产品设计规范和变更记录机制
 - 已建立单文件 changelog 和架构记忆文档
 - 规则已明确要求未来公共 API 向 `from cutrix import Client` 和 `client.video.translate(...)` 风格收敛
@@ -56,7 +58,7 @@ from cutrix import Client
 client = Client(api_key="sk-xxx")
 
 result = client.video.translate(
-    file_path="./demo.mp4",
+    file_path="./demo.mp4",       # 或者 url="https://example.com/demo.mp4"
     target_lang="zh",           # 必填
     source_lang="auto",         # 可选，默认 "auto"
     task_name="demo",           # 可选
@@ -84,7 +86,9 @@ result = client.video.translate_file(
 )
 ```
 
-上传流程：`POST /upload_video/init` -> COS 上传 -> `POST /upload_video/complete` -> `POST /translate_video_task/create`
+本地上传流程：`POST /upload_video/init` -> COS 上传 -> `POST /upload_video/complete` -> `POST /translate_video_task/create`
+
+URL 创建流程：直接 `POST /translate_video_task/create`（URL 校验和时长限制由服务端处理）
 
 任务查询：
 
@@ -122,6 +126,10 @@ print(task.output_video_path)
 - 2026-04-16：新增任务失败码映射 `FAILED_CODE_MESSAGES`，并为 `VideoTaskDetailResponse` 提供 `failed_message` 属性
 - 2026-04-17：为 `target_lang` 新增 `id`、`th`、`vi` 三个目标语言
 - 2026-04-17：打包配置切换到 `setuptools-scm`，版本不再手写；新增 `publish` 依赖组和基于 tag 的 GitHub Actions 自动发布流程
+- 2026-04-24：恢复 URL 创建任务入口，`client.video.translate(...)` 支持 `file_path` / `url` 互斥输入；URL 路径新增 `/get_video_metainfo` 预检和 15 分钟时长限制
+- 2026-04-24：新增 `scripts/live_translate_url_check.py`，支持 URL 模式下创建任务并轮询终态，便于真实环境链路验证
+- 2026-04-24：`client.video.translate(...)` / `translate_file(...)` 新增可选参数 `remove_background_audio`（默认 `False`），并映射到创建任务字段 `remove_background_audio`
+- 2026-04-24：URL 创建改为直接调用 `/translate_video_task/create`，移除 SDK 端 `/get_video_metainfo` 预检与 15 分钟本地拦截逻辑
 
 ## 约束与约定
 

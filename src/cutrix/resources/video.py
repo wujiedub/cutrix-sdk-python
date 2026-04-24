@@ -28,19 +28,24 @@ class VideoResource:
     def translate(
         self,
         *,
-        file_path: str | Path,
+        file_path: str | Path | None = None,
+        url: str | None = None,
         target_lang: str,
         source_lang: str = "auto",
         task_name: str | None = None,
         add_subtitle: bool = True,
         erase_original_subtitle: bool = False,
         remove_cutrix_logo: bool = True,
+        remove_background_audio: bool = False,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
-        """Upload a local file and create a video translation task.
+        """Create a video translation task from local file or URL.
 
         Args:
             file_path: Local path of the source video file to upload.
+                Mutually exclusive with ``url``.
+            url: Publicly accessible source video URL. Mutually exclusive with
+                ``file_path``.
             target_lang: BCP-47 language code for the output language.
                 See :data:`cutrix.TARGET_LANGUAGES` for supported values.
             source_lang: BCP-47 language code of the source audio, or ``"auto"`` for
@@ -53,40 +58,56 @@ class VideoResource:
             remove_cutrix_logo: Whether to request removal of the Cutrix logo in the
                 output. Internally this maps to the API field ``is_logo``. Defaults
                 to ``True``.
+            remove_background_audio: Whether to remove background audio from the
+                source before translation. Defaults to ``False``.
             progress_callback: Optional callback receiving upload progress percentages from
                 0 to 100.
 
         Returns:
             :class:`VideoTranslateTaskResponse` containing the ``task_id`` for polling.
         """
-        path = Path(file_path).expanduser()
-        if not path.is_file():
-            raise SDKError(f"Local file does not exist: {path}")
+        normalized_url = url.strip() if isinstance(url, str) else None
+        has_url = bool(normalized_url)
+        has_file = file_path is not None
+        if has_file == has_url:
+            raise SDKError("Exactly one of 'file_path' or 'url' must be provided.")
 
-        if progress_callback is not None:
-            progress_callback(0)
+        upload_video_id = ""
+        if has_file:
+            assert file_path is not None
+            path = Path(file_path).expanduser()
+            if not path.is_file():
+                raise SDKError(f"Local file does not exist: {path}")
 
-        init = self._init_upload_video(path.name)
-        self._upload_to_cos(
-            file_path=path,
-            init=init,
-            progress_callback=progress_callback,
-        )
-        self._complete_upload_video(init.upload_video_id)
-        if progress_callback is not None:
-            progress_callback(100)
+            if progress_callback is not None:
+                progress_callback(0)
+
+            init = self._init_upload_video(path.name)
+            self._upload_to_cos(
+                file_path=path,
+                init=init,
+                progress_callback=progress_callback,
+            )
+            self._complete_upload_video(init.upload_video_id)
+            upload_video_id = init.upload_video_id
+            if progress_callback is not None:
+                progress_callback(100)
+        else:
+            assert normalized_url is not None
 
         raw = self._http.request_form(
             "POST",
             "/translate_video_task/create",
             data=self._build_create_form(
-                upload_video_id=init.upload_video_id,
+                upload_video_id=upload_video_id,
+                url=normalized_url or "",
                 target_lang=target_lang,
                 source_lang=source_lang,
                 task_name=task_name,
                 add_subtitle=add_subtitle,
                 erase_original_subtitle=erase_original_subtitle,
                 remove_cutrix_logo=remove_cutrix_logo,
+                remove_background_audio=remove_background_audio,
             ),
         )
         detail = self._unwrap(raw)
@@ -102,6 +123,7 @@ class VideoResource:
         add_subtitle: bool = True,
         erase_original_subtitle: bool = False,
         remove_cutrix_logo: bool = True,
+        remove_background_audio: bool = False,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
         """Backward-compatible alias for :meth:`translate`."""
@@ -113,6 +135,7 @@ class VideoResource:
             add_subtitle=add_subtitle,
             erase_original_subtitle=erase_original_subtitle,
             remove_cutrix_logo=remove_cutrix_logo,
+            remove_background_audio=remove_background_audio,
             progress_callback=progress_callback,
         )
 
@@ -131,15 +154,17 @@ class VideoResource:
         self,
         *,
         upload_video_id: str,
+        url: str,
         target_lang: str,
         source_lang: str,
         task_name: str | None,
         add_subtitle: bool,
         erase_original_subtitle: bool,
         remove_cutrix_logo: bool,
+        remove_background_audio: bool,
     ) -> dict[str, str]:
         form: dict[str, str] = {
-            "url": "",
+            "url": url,
             "upload_video_id": upload_video_id,
             "target_lang": target_lang,
             "source_lang": source_lang,
@@ -151,6 +176,7 @@ class VideoResource:
             "is_multi_speaker": "true",
             "dynamic_adjust_duration": "true",
             "is_logo": str(remove_cutrix_logo).lower(),
+            "remove_background_audio": str(remove_background_audio).lower(),
         }
         return form
 
