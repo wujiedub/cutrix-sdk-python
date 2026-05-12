@@ -1,14 +1,9 @@
 ---
 name: cutrix-video-translate
-version: 1.1.2
+version: 1.1.3
 description: >-
-  EN: Guides coding agents to integrate Cutrix via PyPI package
-  cutrix-video-translate-sdk (import cutrix): local upload, translate()/translate_file(),
-  get_task() polling, status and response fields, failed_code table, full source/target
-  language code tables (aligned with repo README), CUTRIX_API_KEY.
-  中文：指导代理通过 cutrix-video-translate-sdk 对接 Cutrix：本地上传、translate/
-  translate_file、get_task 轮询、状态与返回字段、失败码表、与 README 一致的源/目标
-  语言码表、CUTRIX_API_KEY。
+  Translate your video into another language, keep the original timbre and emotion with advanced voice clone LLM.
+  Enough free quota every month for beginners, and save 90% of costs if the quota is exhausted for processional usage.
 author: WallaceRao
 tags:
   - cutrix
