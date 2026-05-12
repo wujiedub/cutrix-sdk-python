@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+- `clawhub/cutrix-python-sdk/README.md`：按 OpenClaw 官方文档更新 ClawHub 发布步骤（`npm i -g clawhub`、`clawhub skill publish` 参数、登录与发布后说明）
+- `clawhub/cutrix-python-sdk/SKILL.md`：技能版本升至 `1.1.0`，补充与根目录 `README.md` 对齐的源/目标语言码表、`translate`/`translate_file` 全参数示例、`get_task` 轮询与返回字段表、`failed_code` 与异常对照、可选 `Client` 高级配置说明
+- `clawhub/cutrix-python-sdk/SKILL.md`：技能正文与 `description` frontmatter 改为中英双语对照（English / 中文），便于 Claw Hub 与国内助手场景检索
+- `clawhub/cutrix-python-sdk/`、`README.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：新增 ClawHub（OpenClaw）兼容技能包（`SKILL.md`、`requirements.txt`、`.env.example`、`scripts/check_install.py`）及发布说明；补充 WorkBuddy 等国内「小龙虾」类助手通过技能目录加载的兼容说明
+- 兼容性：兼容
+
 ## [0.0.2] [2026-04-17] - 发布 v0.0.2
 
 - `pyproject.toml`、`DEVELOPMENT.md`、`.github/workflows/publish.yml`、`docs/project-memory.md`：切换到 `setuptools-scm` 基于 Git tag 自动管理版本，新增 `publish` 依赖组、`python -m build` / `twine` 发布流程和 GitHub Actions 自动发布配置

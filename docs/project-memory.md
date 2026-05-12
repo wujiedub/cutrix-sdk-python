@@ -39,6 +39,7 @@
 - 当前文档和 live check 脚本已按真实状态值收敛：成功终态为 `succeed`，失败终态为 `failed`
 - 当前打包配置已切换到 `pyproject.toml` + `setuptools` + `setuptools-scm`，支持 `python -m build`
 - 已增加 `publish` 依赖组（`build`、`twine`）和 GitHub Actions tag 发布工作流
+- 仓库内新增 `clawhub/cutrix-video-translate/`：面向 ClawHub（OpenClaw）市场的技能目录，含 `SKILL.md`、安装说明与国内助手（WorkBuddy 等）通过技能文件夹加载的说明；`SKILL.md` 已与根目录 `README.md` 对齐补充语言码表与 `translate` / `get_task` 等接口说明（技能元数据 `version` 当前为 `1.1.0`）；发布需在 `SKILL.md` frontmatter 填写真实 `author` 后执行 `clawhub publish`
 
 ## 推荐下一步开发顺序
 

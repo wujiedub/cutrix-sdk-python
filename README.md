@@ -25,6 +25,10 @@ with Client(api_key="sk-...") as client:
 pip install cutrix-video-translate-sdk
 ```
 
+## Agent integrations (OpenClaw / ClawHub)
+
+For coding agents and skill marketplaces (for example [Claw Hub](https://clawhub.ai/) in the OpenClaw ecosystem), this repository ships a ready-to-publish skill folder at [`clawhub/cutrix-python-sdk/`](clawhub/cutrix-python-sdk/README.md). It contains `SKILL.md`, install pins, and notes for copying the same layout into domestic assistant products that use per-folder skills (for example WorkBuddy-style skill directories).
+
 ## Authentication
 
 Sign up at [www.cutrix.cc](https://www.cutrix.cc) to get your API key, then pass it

@@ -26,6 +26,11 @@
 - `src/cutrix_sdk/client.py`: compatibility import for `Client`
 - `src/cutrix_sdk/exceptions.py`: compatibility imports for exception types
 
+ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
+
+- `clawhub/cutrix-python-sdk/SKILL.md`：面向编码代理的技能说明与 ClawHub frontmatter
+- `clawhub/cutrix-python-sdk/README.md`：发布到 Claw Hub 与国内助手技能目录的说明
+
 ## Module Responsibilities
 
 ### Client Layer
