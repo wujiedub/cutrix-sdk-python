@@ -84,7 +84,7 @@ client = Client(api_key=os.environ["CUTRIX_API_KEY"])
 ```python
 from cutrix import Client
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     result = client.video.translate(
         file_path="./demo.mp4",   # required — local file path
         target_lang="zh",          # required — target language code
@@ -113,7 +113,7 @@ from cutrix import Client
 def on_progress(percent: int) -> None:
     print(f"\rupload: {percent}%", end="", flush=True)
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     result = client.video.translate_file(
         file_path="./demo.mp4",
         target_lang="zh",
@@ -146,7 +146,7 @@ from cutrix import Client
 SUCCESS = {"succeed"}
 FAILURE = {"failed"}
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     result = client.video.translate(
         file_path="./demo.mp4",
         target_lang="zh",
@@ -308,7 +308,7 @@ print(sorted(TARGET_LANGUAGES))
 from cutrix import Client, AuthenticationError, RateLimitError
 from cutrix.exceptions import APIError, SDKError
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     try:
         result = client.video.translate(
             file_path="./demo.mp4",
@@ -334,7 +334,7 @@ with Client(api_key="sk-...") as client:
 from cutrix import Client
 
 client = Client(
-    api_key="sk-...",
+    api_key="...",
     base_url="https://www.cutrix.cc/v1",
     timeout=60.0,
     headers={"X-Custom-Header": "value"},
