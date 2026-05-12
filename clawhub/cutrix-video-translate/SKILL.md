@@ -1,6 +1,6 @@
 ---
 name: cutrix-video-translate
-version: 1.1.0
+version: 1.1.2
 description: >-
   EN: Guides coding agents to integrate Cutrix via PyPI package
   cutrix-video-translate-sdk (import cutrix): local upload, translate()/translate_file(),
