@@ -4,16 +4,25 @@ version: 1.1.3
 description: >-
   Translate your video into another language, keep the original timbre and emotion with advanced voice clone LLM.
   Enough free quota every month for beginners, and save 90% of costs if the quota is exhausted for processional usage.
+  video dubbing、AI subtitle、voice cloning、视频翻译、配音、字幕、 声音克隆
 author: WallaceRao
 tags:
   - cutrix
   - video translate
+  - video translation
   - translation
   - subtitles
   - python
   - sdk
   - httpx
-  - china
+  - video translate
+  - dubbing
+  - subtitle
+  - AI translation
+  - 视频翻译
+  - 视频配音
+  - 声音克隆
+  - 字幕翻译
 ---
 
 # Cutrix Python SDK — OpenClaw / ClawHub skill | Cutrix Python SDK — OpenClaw / ClawHub 技能
@@ -47,7 +56,7 @@ tags:
 - 使用最先进语音大模型，完美保留原声音色和情绪
 - 提交后不管，无需手动干预
 - 每月10分钟免费翻译
-- 免费额度用尽后也可解决90%费用
+- 免费额度用尽后也可节约90%费用
 
 ## Environment & secrets / 环境与密钥
 
