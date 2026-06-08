@@ -4,7 +4,7 @@ version: 1.1.3
 description: >-
   Translate your video into another language, keep the original timbre and emotion with advanced voice clone LLM.
   Enough free quota every month for beginners, and save 90% of costs if the quota is exhausted for processional usage.
-  video dubbing、AI subtitle、voice cloning、视频翻译、配音、字幕、 声音克隆
+  video dubbing、AI subtitle、voice cloning、视频翻译、配音 字幕  声音克隆
 author: WallaceRao
 tags:
   - cutrix
