@@ -1,0 +1,152 @@
+# Project Memory
+
+本文件是给未来 AI 快速建立上下文的项目记忆入口。每次重要变更后都必须更新。
+
+开始任何非琐碎任务前，应优先阅读：
+
+- `AGENTS.md`
+- `docs/ARCHITECTURE.md`
+- `docs/CHANGELOG.md`
+
+## 当前目标
+
+- 构建一个对标 OpenAI 风格的产品级 Python SDK
+- 面向 AI 视频平台场景，例如翻译、配音、字幕生成
+- 当前阶段以 SDK 基础设施、规范和可扩展骨架为主
+- 目标是既可产品级发布，又保持 MVP 简洁
+
+## 当前代码状态
+
+- 已有第一版 `cutrix` 主包骨架，版本改由 Git tag + `setuptools-scm` 自动生成
+- Python 分发包名为 `cutrix-video-translate-sdk`，运行时导入包名仍为 `cutrix`
+- 已有 `Client`、集中式 `_http.py`、`VideoResource` 和 `pydantic` 响应模型
+- 已保留 `cutrix_sdk` 兼容导出层
+- 已有 `pytest` 测试骨架，覆盖资源装配、Bearer Token 和视频翻译路径
+- 创建任务支持本地文件或 URL 两种入口（互斥二选一）
+- URL 创建任务走与本地上传一致的创建接口（`/translate_video_task/create`），由服务端处理 URL 合法性与时长限制
+- 已支持通过 `client.video.get_task(task_id=...)` 获取单个任务详情
+- `get_task(...)` 内部带有轻量节流，避免同一客户端实例超高频轮询状态
+- 当前保留 `scripts/live_translate_file_check.py`，会在创建任务后自动轮询 `get_task(...)`，直到终态或超时
+- 已新增 `scripts/live_translate_url_check.py`，用于真实验证 URL 创建任务链路，并自动轮询 `get_task(...)` 到终态
+- 已建立 AI 开发规则、产品设计规范和变更记录机制
+- 已建立单文件 changelog 和架构记忆文档
+- 规则已明确要求未来公共 API 向 `from cutrix import Client` 和 `client.video.translate(...)` 风格收敛
+- 规则已明确要求 HTTP 逻辑集中在 `_http.py`，响应默认使用 `pydantic` 模型
+- `UploadVideoSTS` 字段已改为 snake_case（通过 `Field(alias=...)` 兼容 API 响应）
+- `VideoTaskDetailResponse` 新增 `task_id` property 与 `VideoTranslateTaskResponse.task_id` 对齐
+- `VideoTaskDetailResponse` 现提供 `failed_message` property，并通过 `FAILED_CODE_MESSAGES` 暴露已知任务失败码映射
+- `cos-python-sdk-v5` 已改为默认依赖，安装 SDK 时会一并安装
+- 包含 `py.typed` 标记文件，支持 PEP 561 下游类型检查
+- README 已补充支持的源语言和目标语言列表，并说明可通过 `SOURCE_LANGUAGES` / `TARGET_LANGUAGES` 运行时读取
+- 当前文档和 live check 脚本已按真实状态值收敛：成功终态为 `succeed`，失败终态为 `failed`
+- 当前打包配置已切换到 `pyproject.toml` + `setuptools` + `setuptools-scm`，支持 `python -m build`
+- 已增加 `publish` 依赖组（`build`、`twine`）和 GitHub Actions tag 发布工作流
+
+## 推荐下一步开发顺序
+
+1. 根据真实 API 补充 `video` 资源中的更多方法
+2. 增加请求模型、更多响应模型和更完整的错误映射
+3. 引入 `AsyncClient`
+4. 增加 retries、streaming、pagination 等基础能力
+5. 评估何时移除 `cutrix_sdk` 兼容层
+
+## 当前 API 行为
+
+```python
+from cutrix import Client
+
+client = Client(api_key="xxx")
+
+result = client.video.translate(
+    file_path="./demo.mp4",       # 或者 url="https://example.com/demo.mp4"
+    target_lang="zh",           # 必填
+    source_lang="auto",         # 可选，默认 "auto"
+    task_name="demo",           # 可选
+    add_subtitle=True,          # 可选，默认 True
+    erase_original_subtitle=False,  # 可选，默认 False
+    remove_cutrix_logo=True,    # 可选，SDK 内部映射到 API 字段 is_logo
+)
+
+print(result.task_id)               # int
+print(result.required_minutes)      # int
+print(result.video_duration_seconds)  # float
+```
+
+端点：`POST https://www.cutrix.cc/v1/translate_video_task/create`（multipart/form-data）
+
+响应信封：`{"code": 0, "message": "success", "detail": {...}}`，由 `VideoResource._unwrap()` 解包。
+
+兼容别名：
+
+```python
+result = client.video.translate_file(
+    file_path="./demo.mp4",
+    target_lang="zh",
+    task_name="demo",
+)
+```
+
+本地上传流程：`POST /upload_video/init` -> COS 上传 -> `POST /upload_video/complete` -> `POST /translate_video_task/create`
+
+URL 创建流程：直接 `POST /translate_video_task/create`（URL 校验和时长限制由服务端处理）
+
+任务查询：
+
+```python
+task = client.video.get_task(task_id=1444)
+print(task.status)
+print(task.output_video_path)
+```
+
+端点：`POST https://www.cutrix.cc/v1/get_video_task`（multipart/form-data）
+
+## 最近重要变更
+
+- 2026-03-25：全面 review 修复：UploadVideoSTS snake_case、cos 可选依赖、py.typed、mypy 错误码修复、VideoTaskDetailResponse.task_id alias、删除 setup.py、合并 CHANGELOG 重复条目、README 英文化
+- 2026-03-18：初始化 SDK 基础骨架
+- 2026-03-18：新增 AI 开发规则、产品级 SDK 设计规范、项目记忆和变更记录模板
+- 2026-03-18：根据产品级 SDK 架构 prompt 强化规则，明确 OpenAI 风格 API、HTTP 层边界、Pydantic 模型与 MVP 限制
+- 2026-03-18：新增 `docs/CHANGELOG.md` 和 `docs/ARCHITECTURE.md`，强化 AI 可检索的变更与架构记忆
+- 2026-03-18：重构为第一版 `cutrix` SDK 骨架，新增主包、HTTP 层、视频资源、Pydantic 模型与兼容导出层
+- 2026-03-18：架构和规则 review 修复：User-Agent 动态版本、timeout 修复、自定义 client 不再被 mutate、AGENTS.md 规则矛盾修复、移除死代码
+- 2026-03-18：实现真实视频翻译任务 API（`/translate_video_task/create`），新增 `request_form`、`VideoTranslateTaskResponse`、response envelope 解包
+- 2026-03-25：实现本地文件上传创建视频翻译任务，新增 `client.video.translate_file(...)`、上传初始化/完成响应模型、COS 上传集成与对应测试
+- 2026-03-25：新增 `scripts/live_translate_file_check.py`，用于真实验证本地文件上传创建任务链路
+- 2026-03-25：新增 `client.video.get_task(...)`，对接 `/get_video_task` 并返回结构化任务详情模型
+- 2026-03-25：为 `client.video.get_task(...)` 增加 SDK 内部轻量限流，避免高频状态查询
+- 2026-03-25：为两个 live check 脚本增加创建后自动轮询任务状态的逻辑
+- 2026-03-25：适配 `src/` 布局的开发体验，根目录可直接运行 `pytest`，并将 editable install 的构建后端切换为离线可用的 `setuptools`
+- 2026-03-25：新增 `languages.py`，暴露 `SOURCE_LANGUAGES`、`TARGET_LANGUAGES` 常量及 `SourceLanguage`、`TargetLanguage` Literal 类型别名
+- 2026-04-16：移除 URL 创建任务路径，`client.video.translate(...)` 改为只接受本地文件；`client.video.translate_file(...)` 保留为同语义别名
+- 2026-04-16：将未发布版本号重置为 `0.0.1`，清理错误的 `0.1.0` 已发布表述
+- 2026-04-16：将 `cos-python-sdk-v5` 从 optional extra 改为默认依赖，安装 `cutrix-video-translate-sdk` 即包含本地上传所需依赖
+- 2026-04-16：公开 `remove_cutrix_logo` 参数，SDK 内部继续向 API 传 `is_logo`
+- 2026-04-16：README 新增支持的源语言 / 目标语言列表，以及 `SOURCE_LANGUAGES` / `TARGET_LANGUAGES` 使用示例
+- 2026-04-16：修正任务状态枚举，确认成功终态为 `succeed`、失败终态为 `failed`，并同步更新 README 与 live check 脚本
+- 2026-04-16：新增任务失败码映射 `FAILED_CODE_MESSAGES`，并为 `VideoTaskDetailResponse` 提供 `failed_message` 属性
+- 2026-04-17：为 `target_lang` 新增 `id`、`th`、`vi` 三个目标语言
+- 2026-04-17：打包配置切换到 `setuptools-scm`，版本不再手写；新增 `publish` 依赖组和基于 tag 的 GitHub Actions 自动发布流程
+- 2026-04-24：恢复 URL 创建任务入口，`client.video.translate(...)` 支持 `file_path` / `url` 互斥输入；URL 路径新增 `/get_video_metainfo` 预检和 15 分钟时长限制
+- 2026-04-24：新增 `scripts/live_translate_url_check.py`，支持 URL 模式下创建任务并轮询终态，便于真实环境链路验证
+- 2026-04-24：`client.video.translate(...)` / `translate_file(...)` 新增可选参数 `remove_background_audio`（默认 `False`），并映射到创建任务字段 `remove_background_audio`
+- 2026-04-24：URL 创建改为直接调用 `/translate_video_task/create`，移除 SDK 端 `/get_video_metainfo` 预检与 15 分钟本地拦截逻辑
+
+## 约束与约定
+
+- 任何非琐碎改动都要补测试
+- 任何非琐碎改动都要更新 `docs/CHANGELOG.md`，格式为 `## [版本号] [YYYY-MM-DD] - <title>`
+- 架构变化时必须更新 `docs/ARCHITECTURE.md`
+- 对外 API 设计优先稳定，不轻易重命名
+- 不向用户暴露裸 `dict` 响应
+- 不在资源层散落 HTTP 和错误处理逻辑
+- 不使用 `respx`，所有 HTTP mock 统一用 `httpx.MockTransport`
+- 测试中比较 request body 使用 `json.loads`，不比较 raw bytes
+
+## 待办与风险
+
+- 当前只有同步客户端，没有异步客户端（AsyncClient 是未来目标，不是当前要求）
+- 当前错误模型仍是 MVP 级别（缺少 APIConnectionError、APITimeoutError 等网络层错误）
+- 当前本地文件上传依赖腾讯 COS Python SDK `cos-python-sdk-v5`（已改为默认依赖）
+- 发布版本不再手写在 `pyproject.toml`；由 Git tag（如 `v0.0.1`）驱动 `setuptools-scm` 自动生成
+- 已新增 `src/cutrix/languages.py`，暴露 `SOURCE_LANGUAGES`（31 个，含 `"auto"`）和 `TARGET_LANGUAGES`（26 个）常量及对应 `Literal` 类型别名
+- 虽然本地开发与测试导入路径已适配，但首次安装运行时依然依赖环境内已有基础打包工具 `setuptools`
