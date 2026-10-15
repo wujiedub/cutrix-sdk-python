@@ -67,7 +67,6 @@ with Client(api_key="sk-...") as client:
         remove_cutrix_logo=True,   # optional — whether remove the build-in cutrix logo in the translated video
         lip_sync=False,            # optional — whether sync lips according to the translated voice
         # progress_callback=on_progress,  # optional — receives upload progress 0-100
-
     )
 
     print(result.task_id)                   # int
