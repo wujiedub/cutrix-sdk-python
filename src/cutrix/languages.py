@@ -82,6 +82,9 @@ TargetLanguage = Literal[
     "th",   # Thai
     "tr",   # Turkish
     "vi",   # Vietnamese
+    "pt_br",# Brazilian Portuguese
+    "ro",   # Romanian
+    "fil",  # Filipino
 ]
 
 # ---------------------------------------------------------------------------

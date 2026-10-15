@@ -153,6 +153,10 @@ Supported target languages (`target_lang`):
 | `th` | Thai |
 | `tr` | Turkish |
 | `vi` | Vietnamese |
+| `pt_br` | Brazilian Portuguese |
+| `ro` | Romanian |
+| `fil` | Filipino |
+
 
 ## Poll task status
 
