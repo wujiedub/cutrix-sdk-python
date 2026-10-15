@@ -65,7 +65,9 @@ with Client(api_key="sk-...") as client:
         add_subtitle=True,         # optional — burn subtitles into output, default True
         erase_original_subtitle=False,  # optional — erase hard-coded source subtitles
         remove_cutrix_logo=True,   # optional — maps to API field is_logo
+        lip_sync=False,             # optional — maps to API field is_logo
         # progress_callback=on_progress,  # optional — receives upload progress 0-100
+
     )
 
     print(result.task_id)                   # int

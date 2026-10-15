@@ -35,6 +35,7 @@ class VideoResource:
         add_subtitle: bool = True,
         erase_original_subtitle: bool = False,
         remove_cutrix_logo: bool = True,
+        lip_sync: bool = False,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
         """Upload a local file and create a video translation task.
@@ -53,6 +54,7 @@ class VideoResource:
             remove_cutrix_logo: Whether to request removal of the Cutrix logo in the
                 output. Internally this maps to the API field ``is_logo``. Defaults
                 to ``True``.
+            lip_sync: Whether to sync lip according to the translated voice.
             progress_callback: Optional callback receiving upload progress percentages from
                 0 to 100.
 
@@ -87,6 +89,7 @@ class VideoResource:
                 add_subtitle=add_subtitle,
                 erase_original_subtitle=erase_original_subtitle,
                 remove_cutrix_logo=remove_cutrix_logo,
+                lip_sync = lip_sync
             ),
         )
         detail = self._unwrap(raw)
@@ -102,6 +105,7 @@ class VideoResource:
         add_subtitle: bool = True,
         erase_original_subtitle: bool = False,
         remove_cutrix_logo: bool = True,
+        lip_sync:bool = False,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
         """Backward-compatible alias for :meth:`translate`."""
@@ -113,6 +117,7 @@ class VideoResource:
             add_subtitle=add_subtitle,
             erase_original_subtitle=erase_original_subtitle,
             remove_cutrix_logo=remove_cutrix_logo,
+            lip_sync=lip_sync,
             progress_callback=progress_callback,
         )
 
@@ -137,6 +142,7 @@ class VideoResource:
         add_subtitle: bool,
         erase_original_subtitle: bool,
         remove_cutrix_logo: bool,
+        lip_sync: bool,
     ) -> dict[str, str]:
         form: dict[str, str] = {
             "url": "",
@@ -151,6 +157,7 @@ class VideoResource:
             "is_multi_speaker": "true",
             "dynamic_adjust_duration": "true",
             "is_logo": str(remove_cutrix_logo).lower(),
+            "lip_sync": str(lip_sync).lower(),
         }
         return form
 
