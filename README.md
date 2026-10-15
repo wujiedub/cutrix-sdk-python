@@ -64,8 +64,8 @@ with Client(api_key="sk-...") as client:
         task_name="my task",       # optional — human-readable label
         add_subtitle=True,         # optional — burn subtitles into output, default True
         erase_original_subtitle=False,  # optional — erase hard-coded source subtitles
-        remove_cutrix_logo=True,   # optional — maps to API field is_logo
-        lip_sync=False,             # optional — maps to API field is_logo
+        remove_cutrix_logo=True,   # optional — whether remove the build-in cutrix logo in the translated video
+        lip_sync=False,            # optional — whether sync lips according to the translated voice
         # progress_callback=on_progress,  # optional — receives upload progress 0-100
 
     )
