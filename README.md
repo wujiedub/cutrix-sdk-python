@@ -1,12 +1,14 @@
 # Cutrix Python SDK
 
+> English | [简体中文](README_ZH.md)
+
 The official Python SDK for the [Cutrix](https://www.cutrix.cc) AI video platform.
 Translate, dub, and add subtitles to videos with a few lines of Python.
 
 ```python
 from cutrix import Client
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     result = client.video.translate(
         file_path="./demo.mp4",
         target_lang="zh",
@@ -27,7 +29,7 @@ pip install cutrix-video-translate-sdk
 
 ## Agent integrations (OpenClaw / ClawHub)
 
-For coding agents and skill marketplaces (for example [Claw Hub](https://clawhub.ai/) in the OpenClaw ecosystem), this repository ships a ready-to-publish skill folder at [`clawhub/cutrix-python-sdk/`](clawhub/cutrix-python-sdk/README.md). It contains `SKILL.md`, install pins, and notes for copying the same layout into domestic assistant products that use per-folder skills (for example WorkBuddy-style skill directories).
+For coding agents and skill marketplaces (for example [Claw Hub](https://clawhub.ai/) in the OpenClaw ecosystem), this repository ships a ready-to-publish skill folder at [`clawhub/cutrix-video-translate/`](clawhub/cutrix-video-translate/README.md). It contains `SKILL.md`, install pins, and notes for copying the same layout into domestic assistant products that use per-folder skills (for example WorkBuddy-style skill directories).
 
 ## Authentication
 
@@ -37,7 +39,7 @@ when constructing the client:
 ```python
 from cutrix import Client
 
-client = Client(api_key="sk-...")
+client = Client(api_key="...")
 ```
 
 Or read it from an environment variable to avoid hard-coding secrets:
@@ -49,6 +51,10 @@ from cutrix import Client
 client = Client(api_key=os.environ["CUTRIX_API_KEY"])
 ```
 
+Pass the key exactly as the console issues it — the SDK sends the value verbatim as the
+`Authorization` header, so there is nothing to add: no `Bearer ` prefix, and no assumed
+prefix, length, or other shape. Treat it as an opaque string.
+
 ## Translate a video
 
 Submit a translation task from a local file:
@@ -56,7 +62,7 @@ Submit a translation task from a local file:
 ```python
 from cutrix import Client
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     result = client.video.translate(
         file_path="./demo.mp4",   # required — local file path
         target_lang="zh",          # required — target language (BCP-47)
@@ -66,6 +72,8 @@ with Client(api_key="sk-...") as client:
         erase_original_subtitle=False,  # optional — erase hard-coded source subtitles
         remove_cutrix_logo=True,   # optional — whether remove the build-in cutrix logo in the translated video
         lip_sync=False,            # optional — whether sync lips according to the translated voice
+        # subtitle_region_top_left=(116, 903),      # optional — subtitle area, see "Subtitle region"
+        # subtitle_region_bottom_right=(1810, 1021),  # optional — subtitle area, see "Subtitle region"
         # progress_callback=on_progress,  # optional — receives upload progress 0-100
     )
 
@@ -76,6 +84,125 @@ with Client(api_key="sk-...") as client:
 
 `translate()` returns immediately with a `task_id`. The actual translation runs
 asynchronously — use `get_task()` to poll for completion.
+
+## Subtitle region
+
+By default the service treats the **whole frame** as the subtitle area. When the source
+video carries hard-coded subtitles only in one band — bottom captions, a top headline, a
+promotional strip — pass the two corners of that rectangle and subtitle processing is
+restricted to it.
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    result = client.video.translate(
+        file_path="./demo.mp4",
+        target_lang="zh",
+        erase_original_subtitle=True,                # the region only matters while erasing
+        subtitle_region_top_left=(116, 903),         # (x1, y1) top-left corner
+        subtitle_region_bottom_right=(1810, 1021),   # (x2, y2) bottom-right corner
+    )
+```
+
+### Parameters
+
+| Parameter | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `subtitle_region_top_left` | `(x, y)` of `int` or `float` | only together with `subtitle_region_bottom_right` | `None` | Top-left corner of the subtitle rectangle |
+| `subtitle_region_bottom_right` | `(x, y)` of `int` or `float` | only together with `subtitle_region_top_left` | `None` | Bottom-right corner of the subtitle rectangle |
+
+Both parameters are keyword-only and are accepted by `translate()` as well as by the
+`translate_file()` alias. They take effect when `erase_original_subtitle=True`; with
+`erase_original_subtitle=False` the server keeps its own default handling for the region.
+
+### Coordinate system
+
+- The origin `(0, 0)` is the **top-left corner of the video frame**. `x` grows to the
+  right, `y` grows downwards, so a bottom caption band has a *large* `y`.
+- Values are **pixels of the source video's real resolution** — not a fraction, and not
+  the resolution of the translated output. The band `y = 903..1021` is near the bottom of
+  a 1920×1080 frame but only 47% down a 1080×1920 portrait frame.
+- The rectangle has to stay inside the frame. The SDK cannot verify that because it does
+  not decode the video, and the API does not reject out-of-bounds values either, so read
+  the resolution first:
+
+```bash
+ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 ./demo.mp4
+# 1920,1080
+```
+
+If you eyeballed the band on a screenshot, converting fractions of the frame is usually
+easier than measuring pixels:
+
+```python
+def to_pixels(width, height, left, top, right, bottom):
+    """Turn 0.0-1.0 frame fractions into the two (x, y) corners."""
+    return ((int(left * width), int(top * height)),
+            (int(right * width), int(bottom * height)))
+
+
+top_left, bottom_right = to_pixels(1920, 1080, left=0.06, top=0.84, right=0.94, bottom=0.95)
+# (115, 907) (1804, 1026)
+```
+
+### Examples
+
+Landscape 1920×1080, erase the bottom caption band:
+
+```python
+client.video.translate(
+    file_path="./demo.mp4",
+    target_lang="zh",
+    erase_original_subtitle=True,
+    subtitle_region_top_left=(116, 903),
+    subtitle_region_bottom_right=(1810, 1021),
+)
+```
+
+Portrait 1080×1920, erase a headline sitting in the upper part of the frame:
+
+```python
+client.video.translate(
+    file_path="./promo.mp4",
+    target_lang="en",
+    erase_original_subtitle=True,
+    subtitle_region_top_left=(40, 187),
+    subtitle_region_bottom_right=(411, 253),
+)
+```
+
+Omit both parameters to keep the whole-screen default — the request body then stays
+identical to earlier SDK versions.
+
+### Validation
+
+The corners are validated **before the upload starts**, so a typo never costs a full file
+transfer. Every failure raises `SDKError`:
+
+| Mistake | Message contains |
+|---|---|
+| Only one corner passed | `must be provided together` |
+| Corner is not a two-item `(x, y)` pair | `must be an (x, y) pair of pixel coordinates` |
+| Coordinate is not a number | `must be a number of pixels` |
+| Coordinate is negative | `must not be negative` |
+| `x2 <= x1` or `y2 <= y1` | `must be to the bottom-right of` |
+
+Whole-number coordinates are serialized without a trailing `.0` (`34`, not `34.0`).
+Internally the corners map to the API form fields `erase_subtitle_type="region"` and
+`erase_subtitle_region="[x1,y1,x2,y2]"`.
+
+### Live check
+
+The bundled smoke test exposes the same option. It creates a real task and consumes
+credits, so use it only when you want an end-to-end check:
+
+```bash
+CUTRIX_API_KEY=<your-api-key> python scripts/live_translate_file_check.py \
+  --file-path ./demo.mp4 --target-lang zh \
+  --erase-original-subtitle \
+  --subtitle-region 116 903 1810 1021
+```
 
 ## Supported languages
 
@@ -178,7 +305,7 @@ from cutrix import Client
 SUCCESS = {"succeed"}
 FAILURE = {"failed"}
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     # Submit
     result = client.video.translate(
         file_path="./demo.mp4",
@@ -240,6 +367,96 @@ from cutrix import FAILED_CODE_MESSAGES
 print(FAILED_CODE_MESSAGES["2002"])
 ```
 
+## Download translated artifacts
+
+Once a task reaches `succeed`, the translated subtitles and the dubbed voice track are
+available as a **pre-signed download URL**. The SDK hands back the link; it never streams
+the bytes itself.
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    srt = client.video.get_srt_download_url(task_id=task_id)
+    voice = client.video.get_voice_download_url(task_id=task_id)
+
+    print(srt.url)    # https://<bucket>.cos.<region>.myqcloud.com/...?q-sign-algorithm=sha1&...
+    print(voice.url)
+```
+
+| Method | Endpoint | Artifact | URL validity |
+|---|---|---|---|
+| `get_srt_download_url(task_id=...)` | `POST /v1/get_task_srt_download_url` | translated subtitles (`.srt`) | 12 hours |
+| `get_voice_download_url(task_id=...)` | `POST /v1/get_task_voice_download_url` | dubbed voice track (`.wav`, 24 kHz mono, no background audio) | 12 hours |
+
+Both return `TaskDownloadUrlResponse`, which holds a single `url` field. Ask for a fresh
+URL instead of caching one — an expired link is rejected by the storage service with `403`.
+You cannot (and must not) pass a file name: the server resolves the real object path from
+the task record and signs that.
+
+> **Entitlement:** subtitle download belongs to the paid plans. On a `free` plan the API
+> answers with business code `100003` and `detail.reason == "srt_requires_paid_plan"`,
+> which the SDK raises as `APIError`.
+
+Artifacts are written by the same job that renders the video, so a task that has *just*
+turned `succeed` may still fail with `100001` and `detail.reason`
+`translated_srt_not_ready` / `translated_voice_not_ready` — retry the call.
+
+The bundled smoke check reads all three once a live task succeeds and prints them under
+`artifacts` (an unavailable artifact is reported as `{"error": ...}` instead of failing the
+run). It creates a real task and consumes credits:
+
+```bash
+CUTRIX_API_KEY=<your-api-key> python scripts/live_translate_file_check.py \
+  --file-path ./demo.mp4 --target-lang zh
+```
+
+## Read the bilingual sentence list
+
+`get_sentence_list()` returns the per-sentence timeline — timing, speaker, source text and
+translation — directly in the response body, so it needs no download and never expires:
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    sentences = client.video.get_sentence_list(task_id=task_id)
+
+    print(sentences.time_unit)   # "milliseconds"
+    for item in sentences.sentence_list:
+        print(item.start, item.end, item.speaker, item.text, "->", item.translated_text)
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `task_id` | `int` | Task the rows belong to |
+| `task_status` | `str \| None` | `succeed` for a successful call |
+| `time_unit` | `str` | Fixed `"milliseconds"` — `start` / `end` are **not** seconds |
+| `sentence_count` | `int` | Length of `sentence_list` |
+| `sentence_list` | `list[SentenceItem]` | Timeline order exactly as stored by the service |
+
+Every `SentenceItem` carries `start` / `end` (`float | None`, milliseconds), `speaker`
+(a numeric string such as `"1"`, empty when the task has no speaker-separation result),
+`text` (source language) and `translated_text`.
+
+Convert milliseconds into an SRT cue with plain arithmetic:
+
+```python
+def to_srt_time(ms: float) -> str:
+    hours, rest = divmod(int(ms), 3_600_000)
+    minutes, rest = divmod(rest, 60_000)
+    seconds, millis = divmod(rest, 1_000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{millis:03d}"
+
+
+to_srt_time(400)   # '00:00:00,400'
+```
+
+The sentence list is read live from the task's intermediate result; while that result is
+missing or unreadable the call raises `APIError` with code `100001` and `detail.reason`
+`intermediate_result_not_ready`, `intermediate_result_unparsable` or
+`sentence_list_not_ready`.
+
 ## Compatibility alias
 
 `client.video.translate_file(...)` is still available as a thin alias of
@@ -252,7 +469,7 @@ from cutrix import Client
 def on_progress(percent: int) -> None:
     print(f"\rupload: {percent}%", end="", flush=True)
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     result = client.video.translate_file(
         file_path="./demo.mp4",
         target_lang="zh",
@@ -272,7 +489,7 @@ All SDK errors inherit from `SDKError`. HTTP errors inherit from `APIError`.
 from cutrix import Client, AuthenticationError, RateLimitError
 from cutrix.exceptions import APIError, SDKError
 
-with Client(api_key="sk-...") as client:
+with Client(api_key="...") as client:
     try:
         result = client.video.translate(
             file_path="./demo.mp4",
@@ -297,13 +514,29 @@ with Client(api_key="sk-...") as client:
 
 `APIError` attributes: `message` (str), `status_code` (int | None), `raw_response` (any).
 
+The service reports business failures with HTTP 200 and a non-zero `code` in the envelope.
+The SDK raises `APIError` for those too: `message` carries `display_message` when the API
+provides one and falls back to the machine-readable `message` otherwise, while `code`,
+`detail` (including `detail.reason`) stay readable on `raw_response`:
+
+```python
+from cutrix.exceptions import APIError
+
+try:
+    client.video.get_srt_download_url(task_id=task_id)
+except APIError as e:
+    reason = (e.raw_response or {}).get("detail", {}).get("reason")
+    if e.raw_response.get("code") == 100003 and reason == "srt_requires_paid_plan":
+        ...  # upgrade the plan before retrying
+```
+
 ## Advanced options
 
 ```python
 from cutrix import Client
 
 client = Client(
-    api_key="sk-...",
+    api_key="...",
     base_url="https://www.cutrix.cc/v1",  # default
     timeout=60.0,                          # request timeout in seconds, default 30.0
     headers={"X-Custom-Header": "value"}, # extra headers merged into every request
@@ -318,6 +551,6 @@ import httpx
 from cutrix import Client
 
 transport = httpx.HTTPTransport(retries=3)
-with Client(api_key="sk-...", http_client=httpx.Client(transport=transport)) as client:
+with Client(api_key="...", http_client=httpx.Client(transport=transport)) as client:
     ...
 ```

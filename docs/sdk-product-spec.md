@@ -116,7 +116,7 @@ src/cutrix/
 ```python
 from cutrix import Client
 
-client = Client(api_key="sk-xxx")
+client = Client(api_key="...")
 
 result = client.video.translate(
     file_path="./demo.mp4",

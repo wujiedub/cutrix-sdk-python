@@ -8,12 +8,86 @@ from typing import Any
 from .._http import HTTPClient
 from ..exceptions import APIError, SDKError
 from ..models import (
+    SentenceListResponse,
+    TaskDownloadUrlResponse,
     UploadProgressCallback,
     UploadVideoCompleteResponse,
     UploadVideoInitResponse,
     VideoTaskDetailResponse,
     VideoTranslateTaskResponse,
 )
+
+# The API field ``erase_subtitle_region`` carries the subtitle area as
+# "[x1,y1,x2,y2]": (x1, y1) is the top-left corner, (x2, y2) the bottom-right
+# corner, both in pixels of the source video.
+Point = tuple[float, float]
+
+
+def _format_coordinate(value: float) -> str:
+    """Render a pixel coordinate without a trailing ".0" for whole numbers."""
+    as_int = int(value)
+    return str(as_int) if as_int == value else str(value)
+
+
+def _validate_point(point: object, name: str) -> Point:
+    """Normalize one public corner argument into a validated ``(x, y)`` pair."""
+    if not isinstance(point, (tuple, list)) or len(point) != 2:
+        raise SDKError(f"{name} must be an (x, y) pair of pixel coordinates.")
+
+    coordinates: list[float] = []
+    for label, value in zip(("x", "y"), point):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise SDKError(f"{name} {label} must be a number of pixels, got {value!r}.")
+        if value < 0:
+            raise SDKError(f"{name} {label} must not be negative, got {value!r}.")
+        coordinates.append(float(value))
+    return (coordinates[0], coordinates[1])
+
+
+def _format_subtitle_region(
+    top_left: Point | None,
+    bottom_right: Point | None,
+) -> str | None:
+    """Validate both corners and serialize them for the ``erase_subtitle_region`` field.
+
+    Returns ``None`` when no region is given, so the field stays out of the request
+    and the server keeps its whole-screen default.
+    """
+    if top_left is None and bottom_right is None:
+        return None
+    if top_left is None or bottom_right is None:
+        raise SDKError(
+            "subtitle_region_top_left and subtitle_region_bottom_right must be "
+            "provided together."
+        )
+
+    x1, y1 = _validate_point(top_left, "subtitle_region_top_left")
+    x2, y2 = _validate_point(bottom_right, "subtitle_region_bottom_right")
+    if x2 <= x1 or y2 <= y1:
+        raise SDKError(
+            "subtitle_region_bottom_right must be to the bottom-right of "
+            f"subtitle_region_top_left, got ({x1}, {y1}) -> ({x2}, {y2})."
+        )
+
+    return (
+        f"[{_format_coordinate(x1)},{_format_coordinate(y1)},"
+        f"{_format_coordinate(x2)},{_format_coordinate(y2)}]"
+    )
+
+
+def _envelope_error_message(raw: dict[str, Any], code: Any) -> str:
+    """Pick the most actionable text out of a failed API envelope.
+
+    Every endpoint answers with HTTP 200 and reports failures in the body, where
+    ``message`` is a machine-readable key (``permission_denied``) and ``display_message``
+    spells out what went wrong.  Only the text is surfaced here; the business ``code``
+    and ``detail`` stay reachable through :attr:`APIError.raw_response`.
+    """
+    for field in ("display_message", "message"):
+        value = raw.get(field)
+        if isinstance(value, str) and value:
+            return value
+    return f"API returned code {code}"
 
 
 class VideoResource:
@@ -36,6 +110,8 @@ class VideoResource:
         erase_original_subtitle: bool = False,
         remove_cutrix_logo: bool = True,
         lip_sync: bool = False,
+        subtitle_region_top_left: Point | None = None,
+        subtitle_region_bottom_right: Point | None = None,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
         """Upload a local file and create a video translation task.
@@ -55,6 +131,15 @@ class VideoResource:
                 output. Internally this maps to the API field ``is_logo``. Defaults
                 to ``True``.
             lip_sync: Whether to sync lip according to the translated voice.
+            subtitle_region_top_left: ``(x, y)`` pixel coordinate of the top-left corner of the
+                subtitle area, measured against the source video resolution. Must be passed
+                together with ``subtitle_region_bottom_right``. Maps to the API fields
+                ``erase_subtitle_type="region"`` and ``erase_subtitle_region="[x1,y1,x2,y2]"``,
+                which restricts subtitle processing to that area instead of the whole frame.
+                Takes effect only when ``erase_original_subtitle=True``. Defaults to ``None``,
+                which keeps the whole-screen default.
+            subtitle_region_bottom_right: ``(x, y)`` pixel coordinate of the bottom-right corner
+                of the subtitle area. See ``subtitle_region_top_left``.
             progress_callback: Optional callback receiving upload progress percentages from
                 0 to 100.
 
@@ -64,6 +149,12 @@ class VideoResource:
         path = Path(file_path).expanduser()
         if not path.is_file():
             raise SDKError(f"Local file does not exist: {path}")
+
+        # Validated before the upload so a bad region never costs a full file transfer.
+        subtitle_region = _format_subtitle_region(
+            subtitle_region_top_left,
+            subtitle_region_bottom_right,
+        )
 
         if progress_callback is not None:
             progress_callback(0)
@@ -89,7 +180,8 @@ class VideoResource:
                 add_subtitle=add_subtitle,
                 erase_original_subtitle=erase_original_subtitle,
                 remove_cutrix_logo=remove_cutrix_logo,
-                lip_sync = lip_sync
+                lip_sync = lip_sync,
+                subtitle_region=subtitle_region,
             ),
         )
         detail = self._unwrap(raw)
@@ -106,6 +198,8 @@ class VideoResource:
         erase_original_subtitle: bool = False,
         remove_cutrix_logo: bool = True,
         lip_sync:bool = False,
+        subtitle_region_top_left: Point | None = None,
+        subtitle_region_bottom_right: Point | None = None,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
         """Backward-compatible alias for :meth:`translate`."""
@@ -118,6 +212,8 @@ class VideoResource:
             erase_original_subtitle=erase_original_subtitle,
             remove_cutrix_logo=remove_cutrix_logo,
             lip_sync=lip_sync,
+            subtitle_region_top_left=subtitle_region_top_left,
+            subtitle_region_bottom_right=subtitle_region_bottom_right,
             progress_callback=progress_callback,
         )
 
@@ -132,6 +228,83 @@ class VideoResource:
         detail = self._unwrap(raw)
         return VideoTaskDetailResponse.model_validate(detail)
 
+    def get_srt_download_url(self, *, task_id: int) -> TaskDownloadUrlResponse:
+        """Fetch a signed download URL for the translated subtitles of a task.
+
+        The subtitle file name is chosen by the processing engine and recorded in the
+        task's intermediate result, so it is not a parameter here: the server resolves
+        the real path and signs that object.
+
+        Args:
+            task_id: Task identifier returned by :meth:`translate`.
+
+        Returns:
+            :class:`TaskDownloadUrlResponse` whose ``url`` serves the ``.srt`` file as an
+            attachment and stays valid for 12 hours.
+
+        Raises:
+            APIError: The task does not exist or is not yours (``code`` ``400001``), it
+                has not reached ``succeed`` yet (``100001``), the subtitle file is not
+                there yet (``100001`` with ``detail.reason`` ``translated_srt_not_ready``),
+                or the account runs a ``free`` plan, which does not include subtitle
+                download (``100003`` with ``detail.reason`` ``srt_requires_paid_plan``).
+        """
+        return self._request_download_url("/get_task_srt_download_url", task_id=task_id)
+
+    def get_voice_download_url(self, *, task_id: int) -> TaskDownloadUrlResponse:
+        """Fetch a signed download URL for the translated voice track of a task.
+
+        The file holds the dubbed voice only; background audio and music stay in the
+        translated video.
+
+        Args:
+            task_id: Task identifier returned by :meth:`translate`.
+
+        Returns:
+            :class:`TaskDownloadUrlResponse` whose ``url`` serves a 24 kHz mono ``.wav``
+            file as an attachment and stays valid for 12 hours.
+
+        Raises:
+            APIError: The task does not exist or is not yours (``code`` ``400001``), it
+                has not reached ``succeed`` yet (``100001``), or the voice track is not
+                there yet (``100001`` with ``detail.reason``
+                ``translated_voice_not_ready``).
+        """
+        return self._request_download_url("/get_task_voice_download_url", task_id=task_id)
+
+    def get_sentence_list(self, *, task_id: int) -> SentenceListResponse:
+        """Fetch the per-sentence source and target timeline of a finished task.
+
+        Timestamps are **milliseconds**, not seconds; the response repeats the unit in
+        :attr:`SentenceListResponse.time_unit`.  Sentences keep the stored timeline
+        order.  Unlike the editor endpoints this returns text and timing only — no audio
+        clip per sentence — so it stays cheap to pull.
+
+        Args:
+            task_id: Task identifier returned by :meth:`translate`.
+
+        Returns:
+            :class:`SentenceListResponse`; every
+            :class:`~cutrix.models.video.SentenceItem` carries ``start``, ``end``,
+            ``speaker``, ``text`` and ``translated_text``.  ``speaker`` is a numeric
+            string such as ``"1"``, not a person's name, and is empty when the task has
+            no speaker-separation result.
+
+        Raises:
+            APIError: The task does not exist or is not yours (``code`` ``400001``), it
+                has not reached ``succeed`` yet (``100001``), or its intermediate result
+                holds no sentence list yet (``100001`` with ``detail.reason``
+                ``intermediate_result_not_ready``, ``intermediate_result_unparsable`` or
+                ``sentence_list_not_ready``).
+        """
+        raw = self._http.request_form(
+            "POST",
+            "/get_sentence_list",
+            data={"task_id": str(task_id)},
+        )
+        detail = self._unwrap(raw)
+        return SentenceListResponse.model_validate(detail)
+
     def _build_create_form(
         self,
         *,
@@ -143,6 +316,7 @@ class VideoResource:
         erase_original_subtitle: bool,
         remove_cutrix_logo: bool,
         lip_sync: bool,
+        subtitle_region: str | None = None,
     ) -> dict[str, str]:
         form: dict[str, str] = {
             "url": "",
@@ -159,6 +333,10 @@ class VideoResource:
             "is_logo": str(remove_cutrix_logo).lower(),
             "lip_sync": str(lip_sync).lower(),
         }
+        if subtitle_region is not None:
+            # See: docs/ARCHITECTURE.md#client-to-resource-to-http
+            form["erase_subtitle_type"] = "region"
+            form["erase_subtitle_region"] = subtitle_region
         return form
 
     def _init_upload_video(self, file_name: str) -> UploadVideoInitResponse:
@@ -222,6 +400,16 @@ class VideoResource:
     # Internal helpers
     # ------------------------------------------------------------------
 
+    def _request_download_url(self, path: str, *, task_id: int) -> TaskDownloadUrlResponse:
+        """Call one of the signed-address endpoints, which all answer with ``{"url": ...}``."""
+        raw = self._http.request_form(
+            "POST",
+            path,
+            data={"task_id": str(task_id)},
+        )
+        detail = self._unwrap(raw)
+        return TaskDownloadUrlResponse.model_validate(detail)
+
     def _throttle_get_task(self) -> None:
         """Apply a small per-client delay to avoid hot-loop task polling."""
         with self._get_task_lock:
@@ -244,8 +432,11 @@ class VideoResource:
         """
         code = raw.get("code")
         if code != 0:
-            message = raw.get("message") or f"API returned code {code}"
-            raise APIError(message=str(message), status_code=None, raw_response=raw)
+            raise APIError(
+                message=_envelope_error_message(raw, code),
+                status_code=None,
+                raw_response=raw,
+            )
 
         detail = raw.get("detail")
         if not isinstance(detail, dict):

@@ -8,11 +8,28 @@
 
 ## [Unreleased]
 
+- `README.md`、`README_ZH.md`、`docs/ARCHITECTURE.md`：技能目录路径由已改名的 `clawhub/cutrix-python-sdk/` 更正为 `clawhub/cutrix-video-translate/`
+- 新增 `README_ZH.md`：`README.md` 的简体中文镜像，章节 / 表格 / 代码块与英文版逐段对应，两份文档顶部互设切换链接；`AGENTS.md` 文档规范与 `clawhub` 技能权威文档列表已登记该镜像，改 `README.md` 时须同步中文版
+- `README.md`：示例中的 `api_key` 不再写成 `sk-...`，统一为 `api_key="..."`（shell 示例用 `CUTRIX_API_KEY=<your-api-key>`），并在 `Authentication` 说明 Key 是原样透传的不透明字符串、无固定格式、不加 `Bearer` 前缀；`AGENTS.md`、`docs/project-memory.md`、`docs/sdk-product-spec.md` 的占位符同步
+- `src/cutrix/resources/video.py`：`translate()` / `translate_file()` 新增 `subtitle_region_top_left`、`subtitle_region_bottom_right` 像素角点参数，由 `_format_subtitle_region()` 校验并序列化为 API 字段 `erase_subtitle_type="region"` 与 `erase_subtitle_region="[x1,y1,x2,y2]"`
+- `tests/test_video_translate.py`：新增字幕区域字段透传、小数坐标格式化、`translate_file` 别名转发，以及角点缺失/为负/非数字/方向反转的 `SDKError` 校验测试
+- `scripts/live_translate_file_check.py`：新增 `--subtitle-region X1 Y1 X2 Y2`，用于真实环境验证字幕区域参数
+- `README.md`、`clawhub/cutrix-video-translate/SKILL.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：补充字幕区域参数说明、约束规则与示例
+- `README.md`：`Subtitle region` 章节扩写为参数表 + 坐标系说明（原点为画面左上角、`y` 向下增大、单位为源视频真实分辨率像素）+ `ffprobe`/比例换算取数方式 + 横竖屏示例 + 校验规则表 + live check 用法
+- `clawhub/cutrix-video-translate/SKILL.md`：字幕区域段落补写坐标原点与像素单位约定
+- 兼容性：兼容（新增可选关键字参数，未传时请求体与旧版本完全一致）
 - `clawhub/cutrix-python-sdk/README.md`：按 OpenClaw 官方文档更新 ClawHub 发布步骤（`npm i -g clawhub`、`clawhub skill publish` 参数、登录与发布后说明）
 - `clawhub/cutrix-python-sdk/SKILL.md`：技能版本升至 `1.1.0`，补充与根目录 `README.md` 对齐的源/目标语言码表、`translate`/`translate_file` 全参数示例、`get_task` 轮询与返回字段表、`failed_code` 与异常对照、可选 `Client` 高级配置说明
 - `clawhub/cutrix-python-sdk/SKILL.md`：技能正文与 `description` frontmatter 改为中英双语对照（English / 中文），便于 Claw Hub 与国内助手场景检索
 - `clawhub/cutrix-python-sdk/`、`README.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：新增 ClawHub（OpenClaw）兼容技能包（`SKILL.md`、`requirements.txt`、`.env.example`、`scripts/check_install.py`）及发布说明；补充 WorkBuddy 等国内「小龙虾」类助手通过技能目录加载的兼容说明
 - 兼容性：兼容
+- `src/cutrix/resources/video.py`、`src/cutrix/models/video.py`：新增 `get_srt_download_url()` / `get_voice_download_url()`（对接 `/get_task_srt_download_url`、`/get_task_voice_download_url`，返回 12 小时有效的签名地址 `TaskDownloadUrlResponse.url`）与 `get_sentence_list()`（对接 `/get_sentence_list`，返回 `SentenceListResponse`，`start`/`end` 为毫秒）
+- `src/cutrix/resources/video.py`：`_unwrap()` 的非 0 业务码文案改由 `_envelope_error_message()` 生成，优先 `display_message`、回退 `message`；业务 `code` 与 `detail` 仍通过 `APIError.raw_response` 读取，未新增异常属性
+- `src/cutrix/models/__init__.py`、`src/cutrix/__init__.py`、`src/cutrix_sdk/__init__.py`：导出 `TaskDownloadUrlResponse`、`SentenceListResponse`、`SentenceItem`
+- `tests/test_video_task_artifacts.py`：新增 14 例，覆盖三个接口的方法/路径/multipart `task_id`、类型化解析与时间轴顺序、空值默认、`extra="allow"`、`100003`/`400001`/空 `display_message`/无 `detail` 的错误文案与 `raw_response` 透传、下载接口不继承 `get_task` 节流
+- `scripts/live_translate_file_check.py`：任务成功后调用 `_collect_artifacts()` 读取字幕/语音签名地址与逐句摘要，输出在最终 JSON 的 `artifacts` 字段；单个产物不可用（如 free 套餐拒绝字幕）只记 `{"error": ...}`，不中断冒烟检查
+- `README.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`、`clawhub/cutrix-video-translate/SKILL.md`：补充字幕/语音签名地址与逐句对照表用法、12 小时有效期、free 套餐字幕权益（`100003` + `srt_requires_paid_plan`）与错误码说明
+- 兼容性：兼容（新增方法与模型；`APIError` 类型与属性不变，仅 `message` 文案来源变化）
 
 ## [0.0.2] [2026-04-17] - 发布 v0.0.2
 

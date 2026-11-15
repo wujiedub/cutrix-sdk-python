@@ -95,4 +95,43 @@ class VideoTaskDetailResponse(BaseModel):
         return FAILED_CODE_MESSAGES.get(str(self.failed_code))
 
 
+class TaskDownloadUrlResponse(BaseModel):
+    """Returned by the signed-address endpoints of one translation artifact.
+
+    ``url`` is a pre-signed cloud storage link.  It expires — subtitle and voice links
+    stay valid for 12 hours — so request a fresh one instead of storing it.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    url: str
+
+
+class SentenceItem(BaseModel):
+    """One line of the bilingual timeline returned by ``get_sentence_list(...)``."""
+
+    model_config = ConfigDict(extra="allow")
+
+    # ``start`` / ``end`` are milliseconds, not seconds; the response also carries
+    # ``time_unit`` so the unit stays part of the contract.  The server nulls out a
+    # timestamp it could not parse instead of failing the whole request.
+    start: float | None = None
+    end: float | None = None
+    speaker: str = ""
+    text: str = ""
+    translated_text: str = ""
+
+
+class SentenceListResponse(BaseModel):
+    """Returned by client.video.get_sentence_list(...)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    task_id: int
+    task_status: str | None = None
+    time_unit: str = "milliseconds"
+    sentence_count: int = 0
+    sentence_list: list[SentenceItem] = Field(default_factory=list)
+
+
 UploadProgressCallback = Callable[[int], None]

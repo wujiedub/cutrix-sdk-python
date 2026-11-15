@@ -3,6 +3,9 @@ from .exceptions import APIError, AuthenticationError, RateLimitError, SDKError
 from .languages import SOURCE_LANGUAGES, TARGET_LANGUAGES, SourceLanguage, TargetLanguage
 from .models import (
     FAILED_CODE_MESSAGES,
+    SentenceItem,
+    SentenceListResponse,
+    TaskDownloadUrlResponse,
     UploadProgressCallback,
     UploadVideoCompleteResponse,
     UploadVideoInitResponse,
@@ -19,9 +22,12 @@ __all__ = [
     "RateLimitError",
     "SDKError",
     "SOURCE_LANGUAGES",
+    "SentenceItem",
+    "SentenceListResponse",
     "SourceLanguage",
     "TARGET_LANGUAGES",
     "TargetLanguage",
+    "TaskDownloadUrlResponse",
     "UploadProgressCallback",
     "UploadVideoCompleteResponse",
     "UploadVideoInitResponse",

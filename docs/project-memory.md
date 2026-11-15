@@ -24,8 +24,15 @@
 - 已有 `pytest` 测试骨架，覆盖资源装配、Bearer Token 和视频翻译路径
 - 创建任务现在只支持本地文件上传链路：初始化上传、COS 上传、上传完成回调、再创建翻译任务
 - 已支持通过 `client.video.get_task(task_id=...)` 获取单个任务详情
+- 已支持 `client.video.get_srt_download_url(task_id=...)` 与 `client.video.get_voice_download_url(task_id=...)`，分别对接 `/get_task_srt_download_url`、`/get_task_voice_download_url`，返回 `TaskDownloadUrlResponse.url`（签名地址 12 小时有效，SDK 只给地址不下字节）
+- 已支持 `client.video.get_sentence_list(task_id=...)`，对接 `/get_sentence_list`，返回 `SentenceListResponse`：每句 `start`/`end` 为**毫秒**、`speaker`、`text`、`translated_text`，另带 `time_unit` 与 `sentence_count`
+- 字幕下载沿用服务端非 free 套餐权益：free 套餐返回业务码 `100003`（`detail.reason=srt_requires_paid_plan`），SDK 抛 `APIError`，`code`/`detail` 需从 `raw_response` 读取
+- `_unwrap()` 抛出的 `APIError.message` 优先取 `display_message`、缺失时回退 `message`，逻辑集中在 `resources/video.py` 的 `_envelope_error_message()`；未给 `APIError` 增加新属性
+- 服务端的 `/get_task_video_download_url` 暂未在 SDK 暴露，译后视频地址仍走 `get_task(...).output_video_path`
 - `get_task(...)` 内部带有轻量节流，避免同一客户端实例超高频轮询状态
-- 当前保留 `scripts/live_translate_file_check.py`，会在创建任务后自动轮询 `get_task(...)`，直到终态或超时
+- 当前保留 `scripts/live_translate_file_check.py`，会在创建任务后自动轮询 `get_task(...)`，直到终态或超时；支持 `--subtitle-region X1 Y1 X2 Y2` 验证字幕区域参数
+- `translate()` / `translate_file()` 支持 `subtitle_region_top_left`、`subtitle_region_bottom_right` 指定字幕区域左上角与右下角（源视频像素坐标），内部映射为 `erase_subtitle_type="region"` + `erase_subtitle_region="[x1,y1,x2,y2]"`；校验集中在 `resources/video.py` 的 `_format_subtitle_region()`，在上传前完成
+- 新增 `README_ZH.md`：`README.md` 的简体中文镜像，章节顺序 / 表格 / 代码块与英文版逐段对应，顶部互设切换语言链接；`AGENTS.md` 文档规范与 ClawHub 技能已要求改 `README.md` 时同步中文版
 - 已建立 AI 开发规则、产品设计规范和变更记录机制
 - 已建立单文件 changelog 和架构记忆文档
 - 规则已明确要求未来公共 API 向 `from cutrix import Client` 和 `client.video.translate(...)` 风格收敛
@@ -54,7 +61,7 @@
 ```python
 from cutrix import Client
 
-client = Client(api_key="sk-xxx")
+client = Client(api_key="...")
 
 result = client.video.translate(
     file_path="./demo.mp4",
@@ -64,6 +71,8 @@ result = client.video.translate(
     add_subtitle=True,          # 可选，默认 True
     erase_original_subtitle=False,  # 可选，默认 False
     remove_cutrix_logo=True,    # 可选，SDK 内部映射到 API 字段 is_logo
+    subtitle_region_top_left=(130, 925),      # 可选，字幕区域左上角像素坐标
+    subtitle_region_bottom_right=(609, 1101), # 可选，字幕区域右下角像素坐标
 )
 
 print(result.task_id)               # int
@@ -99,6 +108,8 @@ print(task.output_video_path)
 
 ## 最近重要变更
 
+- 2026-11-15：`client.video` 新增 `get_srt_download_url()`、`get_voice_download_url()`、`get_sentence_list()` 三个翻译产物接口，配套 `TaskDownloadUrlResponse` / `SentenceListResponse` / `SentenceItem` 模型与 `tests/test_video_task_artifacts.py`；`_unwrap()` 错误文案改为优先 `display_message`
+- 2026-11-13：`client.video.translate(...)` / `translate_file(...)` 新增字幕区域两角点参数 `subtitle_region_top_left`、`subtitle_region_bottom_right`，映射到 API 字段 `erase_subtitle_type` / `erase_subtitle_region`，并补齐测试、README、ClawHub 技能文档与 live check 参数
 - 2026-03-25：全面 review 修复：UploadVideoSTS snake_case、cos 可选依赖、py.typed、mypy 错误码修复、VideoTaskDetailResponse.task_id alias、删除 setup.py、合并 CHANGELOG 重复条目、README 英文化
 - 2026-03-18：初始化 SDK 基础骨架
 - 2026-03-18：新增 AI 开发规则、产品级 SDK 设计规范、项目记忆和变更记录模板

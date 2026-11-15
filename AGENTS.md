@@ -106,7 +106,7 @@ cutrix/
 ```python
 from cutrix import Client
 
-client = Client(api_key="sk-xxx")
+client = Client(api_key="...")
 
 result = client.video.translate(
     file_path="./demo.mp4",
@@ -119,7 +119,7 @@ print(result.text)
 设计要求：
 
 - 默认用户入口为 `from cutrix import Client`
-- 认证默认只需 `Client(api_key="sk-xxx")`
+- 认证默认只需 `Client(api_key="...")`
 - 主路径优先采用 `client.video.translate(...)`
 - 结构上要兼容未来扩展为 `client.video.translations.create(...)`
 - 不要一开始就实现过深的资源嵌套，先保证主路径简单稳定
@@ -181,6 +181,7 @@ print(result.text)
 - 新增公开能力时，至少补一段最小示例
 - 重要资源至少补一段接近真实业务的示例
 - README 只放高频入口；深入设计放到 `docs/`
+- `README_ZH.md` 是 `README.md` 的简体中文镜像，章节顺序、表格与代码块必须逐段对应；改 `README.md` 的 API、参数、错误或安装说明时，同批修改中文版
 - 如果引入重要约束或架构决策，必须记录到变更文档
 - 面向 AI 的文档表达优先使用简单、明确、可检索的语言
 - 避免使用“优化了”“增强了”这类模糊表述，优先写清楚具体模块、函数和行为

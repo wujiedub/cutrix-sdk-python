@@ -76,7 +76,65 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Erase hard-coded subtitles from the source video before translating.",
     )
+    parser.add_argument(
+        "--subtitle-region",
+        type=float,
+        nargs=4,
+        metavar=("X1", "Y1", "X2", "Y2"),
+        default=None,
+        help=(
+            "Subtitle area in source-video pixels: top-left corner (X1, Y1) and "
+            "bottom-right corner (X2, Y2). Use together with "
+            "--erase-original-subtitle."
+        ),
+    )
     return parser.parse_args()
+
+
+def _region_corner(region: list[float] | None, index: int) -> tuple[float, float] | None:
+    """Pick one (x, y) corner out of the flat --subtitle-region values."""
+    if region is None:
+        return None
+    return (region[index * 2], region[index * 2 + 1])
+
+
+def _sentence_summary(client: Client, task_id: int) -> dict[str, Any]:
+    """Reduce the sentence list to what a smoke check needs; timestamps are milliseconds."""
+    result = client.video.get_sentence_list(task_id=task_id)
+    first = result.sentence_list[0].model_dump() if result.sentence_list else None
+    return {
+        "time_unit": result.time_unit,
+        "sentence_count": result.sentence_count,
+        "first_sentence": first,
+    }
+
+
+def _collect_artifacts(client: Client, task_id: int) -> dict[str, Any]:
+    """Best-effort read of the artifact endpoints for a finished task.
+
+    Each artifact can be legitimately unavailable — a free plan rejects the subtitle
+    download, an intermediate result may still be settling — so a failure is recorded as
+    ``{"error": ...}`` instead of aborting the live check.
+    """
+    attempts: tuple[tuple[str, Any], ...] = (
+        (
+            "srt_download_url",
+            lambda: client.video.get_srt_download_url(task_id=task_id).url,
+        ),
+        (
+            "voice_download_url",
+            lambda: client.video.get_voice_download_url(task_id=task_id).url,
+        ),
+        ("sentence_list", lambda: _sentence_summary(client, task_id)),
+    )
+
+    artifacts: dict[str, Any] = {}
+    for name, call in attempts:
+        try:
+            artifacts[name] = call()
+        except Exception as exc:
+            artifacts[name] = {"error": getattr(exc, "message", str(exc))}
+    return artifacts
 
 
 def main() -> int:
@@ -131,6 +189,8 @@ def main() -> int:
                 task_name=args.task_name,
                 add_subtitle=not args.no_subtitle,
                 erase_original_subtitle=args.erase_original_subtitle,
+                subtitle_region_top_left=_region_corner(args.subtitle_region, 0),
+                subtitle_region_bottom_right=_region_corner(args.subtitle_region, 1),
                 progress_callback=on_progress,
             )
             print(
@@ -174,6 +234,12 @@ def main() -> int:
                         f"{args.wait_timeout} seconds."
                     )
                 time.sleep(min(args.poll_interval, remaining))
+
+            artifacts = (
+                _collect_artifacts(client, result.task_id)
+                if status in SUCCESS_STATUSES
+                else {}
+            )
         finally:
             client.close()
     except Exception as exc:
@@ -207,6 +273,7 @@ def main() -> int:
                 "created_at": task.created_at,
                 "estimate_finish_time": task.estimate_finish_time,
                 "finished_at": task.finished_at,
+                "artifacts": artifacts,
                 "progress_updates": progress_updates,
             },
             ensure_ascii=False,

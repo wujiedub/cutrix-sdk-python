@@ -28,8 +28,8 @@
 
 ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 
-- `clawhub/cutrix-python-sdk/SKILL.md`：面向编码代理的技能说明与 ClawHub frontmatter
-- `clawhub/cutrix-python-sdk/README.md`：发布到 Claw Hub 与国内助手技能目录的说明
+- `clawhub/cutrix-video-translate/SKILL.md`：面向编码代理的技能说明与 ClawHub frontmatter
+- `clawhub/cutrix-video-translate/README.md`：发布到 Claw Hub 与国内助手技能目录的说明
 
 ## Module Responsibilities
 
@@ -85,6 +85,7 @@ ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 - User calls `client.video.translate(file_path=...)`
 - `VideoResource.translate(...)` validates the local path and runs the upload flow
 - `VideoResource.translate(...)` maps Pythonic public parameters to the API form fields, for example `remove_cutrix_logo` -> `is_logo`
+- `VideoResource.translate(...)` validates `subtitle_region_top_left` / `subtitle_region_bottom_right` through `_format_subtitle_region()` (module level in `resources/video.py`) before the upload starts, then maps them to `erase_subtitle_type="region"` + `erase_subtitle_region="[x1,y1,x2,y2]"`; when both corners are omitted neither field is sent
 - `VideoResource.translate(...)` calls the shared HTTP helper for the final task creation request
 - `_http.py` sends the request and parses the response
 - `VideoResource.translate(...)` converts parsed data into a Pydantic model
@@ -108,6 +109,20 @@ ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 - `VideoResource.get_task(...)` sends `POST /get_video_task` as multipart form data
 - `_http.py` sends the request and parses the API envelope
 - `VideoResource.get_task(...)` converts `detail` into `VideoTaskDetailResponse`
+
+### Task Artifact Retrieval Flow
+
+- User calls `client.video.get_srt_download_url(task_id=...)` or `client.video.get_voice_download_url(task_id=...)`
+- Both delegate to `VideoResource._request_download_url(path, task_id=...)`, which sends `POST` multipart form data and validates `detail` into `TaskDownloadUrlResponse`
+- The endpoints only sign a URL; the SDK never streams artifact bytes, so no download helper lives in the resource layer
+- User calls `client.video.get_sentence_list(task_id=...)`; `detail` maps to `SentenceListResponse`, whose `sentence_list` holds `SentenceItem` rows with `start` / `end` in **milliseconds** exactly as the API returns them
+- These three methods are deliberately not throttled; only `get_task(...)` carries the polling guard `_throttle_get_task()`
+- Artifact endpoints reject the request in the envelope (`code` `400001` / `100001` / `100003`), never via HTTP status, so the mapping stays inside `_unwrap()`
+
+### Envelope Error Text
+
+- `_envelope_error_message(raw, code)` in `resources/video.py` picks `display_message` first, then `message`, then `API returned code <code>`
+- Rule: only the text is normalized. The business `code` and `detail` are not lifted onto `APIError`; callers read them from `APIError.raw_response`
 
 ## Key Design Decisions
 

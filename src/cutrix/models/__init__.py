@@ -1,5 +1,8 @@
 from .video import (
     FAILED_CODE_MESSAGES,
+    SentenceItem,
+    SentenceListResponse,
+    TaskDownloadUrlResponse,
     UploadProgressCallback,
     UploadVideoCompleteResponse,
     UploadVideoInitResponse,
@@ -10,6 +13,9 @@ from .video import (
 
 __all__ = [
     "FAILED_CODE_MESSAGES",
+    "SentenceItem",
+    "SentenceListResponse",
+    "TaskDownloadUrlResponse",
     "UploadProgressCallback",
     "UploadVideoCompleteResponse",
     "UploadVideoInitResponse",

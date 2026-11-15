@@ -1,6 +1,6 @@
 ---
 name: cutrix-video-translate
-version: 1.1.3
+version: 1.2.0
 description: >-
   Translate your video into another language, keep the original timbre and emotion with advanced voice clone LLM.
   Enough free quota every month for beginners, and save 90% of costs if the quota is exhausted for processional usage.
@@ -81,9 +81,9 @@ client = Client(api_key=os.environ["CUTRIX_API_KEY"])
 
 ## API: `translate()` (local file) / 接口：`translate()`（本地文件）
 
-**English:** Primary method: `client.video.translate(...)`. **Required:** `file_path` (local path), `target_lang`. **Optional:** `source_lang` (default `"auto"`), `task_name`, `add_subtitle`, `erase_original_subtitle`, `remove_cutrix_logo`, `progress_callback` (upload progress 0–100). Returns immediately with `task_id`; processing is asynchronous—poll with `get_task()`.
+**English:** Primary method: `client.video.translate(...)`. **Required:** `file_path` (local path), `target_lang`. **Optional:** `source_lang` (default `"auto"`), `task_name`, `add_subtitle`, `erase_original_subtitle`, `remove_cutrix_logo`, `subtitle_region_top_left` / `subtitle_region_bottom_right` (subtitle area corners in pixels, only with `erase_original_subtitle`), `progress_callback` (upload progress 0–100). Returns immediately with `task_id`; processing is asynchronous—poll with `get_task()`.
 
-**中文：**主入口：`client.video.translate(...)`。**必填：**本地 `file_path`、`target_lang`。**可选：**`source_lang`（默认 `"auto"`）、`task_name`、`add_subtitle`、`erase_original_subtitle`、`remove_cutrix_logo`、`progress_callback`（上传进度 0–100）。调用后立即返回 `task_id`；实际处理在服务端异步进行，需用 `get_task()` 轮询。
+**中文：**主入口：`client.video.translate(...)`。**必填：**本地 `file_path`、`target_lang`。**可选：**`source_lang`（默认 `"auto"`）、`task_name`、`add_subtitle`、`erase_original_subtitle`、`remove_cutrix_logo`、`subtitle_region_top_left` / `subtitle_region_bottom_right`（字幕区域左上角与右下角像素坐标，仅在 `erase_original_subtitle` 生效）、`progress_callback`（上传进度 0–100）。调用后立即返回 `task_id`；实际处理在服务端异步进行，需用 `get_task()` 轮询。
 
 ```python
 from cutrix import Client
@@ -97,6 +97,8 @@ with Client(api_key="...") as client:
         add_subtitle=True,         # optional — burn subtitles into output, default True
         erase_original_subtitle=False,  # optional
         remove_cutrix_logo=True,   # optional — maps to API field is_logo
+        # subtitle_region_top_left=(130, 925),      # optional — subtitle area top-left corner (x, y)
+        # subtitle_region_bottom_right=(609, 1101),  # optional — subtitle area bottom-right corner (x, y)
         # progress_callback=on_progress,  # optional — receives upload progress 0-100
     )
 
@@ -104,6 +106,26 @@ with Client(api_key="...") as client:
     print(result.required_minutes)          # int — estimated quota cost
     print(result.video_duration_seconds)    # float — source video duration
 ```
+
+### Subtitle region / 字幕区域
+
+**English:** By default subtitle processing covers the whole frame. Pass
+`subtitle_region_top_left=(x1, y1)` and `subtitle_region_bottom_right=(x2, y2)`
+(source-video pixels) to restrict it to one rectangle; both corners must be given
+together or the SDK raises `SDKError` before uploading. The origin `(0, 0)` is the
+**top-left corner of the frame**, `x` grows right and `y` grows down, and values are
+pixels of the source video's real resolution (a bottom caption therefore has a large `y`),
+not fractions and not the output resolution. They map to API fields
+`erase_subtitle_type="region"` and `erase_subtitle_region="[x1,y1,x2,y2]"`, and take
+effect when `erase_original_subtitle=True`.
+
+**中文：**默认按整屏处理字幕。传入 `subtitle_region_top_left=(x1, y1)` 与
+`subtitle_region_bottom_right=(x2, y2)`（源视频像素坐标）可限定到一个矩形区域；两个角点
+必须同时给出，否则 SDK 在上传前就抛 `SDKError`。坐标原点为画面**左上角**，`x` 向右、`y`
+向下增大，取值是源视频真实分辨率的像素（因此底部字幕的 `y` 较大），不是比例、也不是输出
+视频分辨率。它们映射到 API 字段
+`erase_subtitle_type="region"` 与 `erase_subtitle_region="[x1,y1,x2,y2]"`，在
+`erase_original_subtitle=True` 时生效。
 
 ### Compatibility alias / 兼容别名
 
@@ -211,6 +233,31 @@ from cutrix import FAILED_CODE_MESSAGES
 print(FAILED_CODE_MESSAGES["2002"])
 ```
 
+## API: translated artifacts / 接口：翻译产物下载地址
+
+**English:** After the task reaches `succeed`, `client.video.get_srt_download_url(task_id=...)` and `client.video.get_voice_download_url(task_id=...)` return a `TaskDownloadUrlResponse` whose `url` is a pre-signed link to the translated subtitles (`.srt`) and the dubbed voice track (`.wav`, 24 kHz mono, background audio excluded). Links stay valid for **12 hours** — re-request instead of caching. Subtitle download is a paid-plan feature: a `free` plan raises `APIError` with business code `100003` (`raw_response["detail"]["reason"] == "srt_requires_paid_plan"`). The SDK returns links only and never downloads bytes.
+
+**中文：**任务进入 `succeed` 后，`client.video.get_srt_download_url(task_id=...)` 与 `client.video.get_voice_download_url(task_id=...)` 返回 `TaskDownloadUrlResponse`，其 `url` 是翻译字幕（`.srt`）与配音纯人声（`.wav`，24 kHz 单声道、不含背景音）的签名地址。地址**有效期 12 小时**，请重新获取而非缓存复用。字幕下载属付费权益：`free` 套餐抛 `APIError`，业务码 `100003`（`raw_response["detail"]["reason"] == "srt_requires_paid_plan"`）。SDK 只返回地址，不下载文件字节。
+
+```python
+with Client(api_key="...") as client:
+    srt = client.video.get_srt_download_url(task_id=task_id)
+    voice = client.video.get_voice_download_url(task_id=task_id)
+    print(srt.url, voice.url)   # 12 小时内有效
+```
+
+## API: bilingual sentence list / 接口：逐句对照表
+
+**English:** `client.video.get_sentence_list(task_id=...)` returns `SentenceListResponse` with `task_id`, `task_status`, `time_unit` (fixed `"milliseconds"`), `sentence_count` and `sentence_list`. Each `SentenceItem` exposes `start` / `end` (`float | None`, **milliseconds**, not seconds), `speaker` (numeric string such as `"1"`, empty without speaker separation), `text` (source) and `translated_text`. Data is read live from the task's intermediate result, so it does not expire. Non-succeed tasks or a missing intermediate result raise `APIError` with code `100001`.
+
+**中文：**`client.video.get_sentence_list(task_id=...)` 返回 `SentenceListResponse`，含 `task_id`、`task_status`、`time_unit`（固定 `"milliseconds"`）、`sentence_count`、`sentence_list`。每条 `SentenceItem` 有 `start`、`end`（`float | None`，**毫秒**而非秒）、`speaker`（`"1"` 这类数字字符串，无人声分离时为空）、`text`（原文）、`translated_text`（译文）。数据实时读自任务中间结果，不会过期。任务未完成或中间结果缺失时抛 `APIError`，业务码 `100001`。
+
+```python
+sentences = client.video.get_sentence_list(task_id=task_id)
+for item in sentences.sentence_list:   # start / end 单位是毫秒
+    print(int(item.start or 0), item.speaker, item.translated_text)
+```
+
 ## Language codes (aligned with repo `README.md`) / 语言代码（与仓库 `README.md` 一致）
 
 **English:** At runtime, prefer `SOURCE_LANGUAGES` and `TARGET_LANGUAGES` as the source of truth. The tables below mirror the public README; if they ever diverge, follow the constants + README in the repository.
@@ -308,6 +355,10 @@ print(sorted(TARGET_LANGUAGES))
 
 `APIError` attributes: `message` (str), `status_code` (int | None), `raw_response` (any).
 
+**English:** Business failures come back as HTTP 200 with a non-zero `code`; the SDK still raises `APIError`. `message` prefers `display_message` and falls back to the machine key (`permission_denied`, `invalid_request`, `video_task_not_found`). The business `code` and `detail` (including `detail.reason`) are on `raw_response`.
+
+**中文：**业务失败也是 HTTP 200 + 非 0 `code`，SDK 同样抛 `APIError`。`message` 优先取 `display_message`，否则取机器码文案（`permission_denied`、`invalid_request`、`video_task_not_found`）；业务 `code` 与 `detail`（含 `detail.reason`）在 `raw_response` 上。
+
 ```python
 from cutrix import Client, AuthenticationError, RateLimitError
 from cutrix.exceptions import APIError, SDKError
@@ -396,6 +447,7 @@ def execute() -> dict[str, object]:
 **English:**
 
 - Repository root `README.md`: authoritative install, parameters, polling, language lists, and edge notes
+- Repository root `README_ZH.md`: Simplified-Chinese mirror of `README.md`, kept in sync section by section
 - `docs/ARCHITECTURE.md`: data flow `Client` → `VideoResource` → `_http`
 
 Keep answers aligned with those sources. Skill semver (`version` in this file) is independent from the PyPI SDK version—bump `requirements.txt` pins and this `version` separately when releasing.
@@ -403,6 +455,7 @@ Keep answers aligned with those sources. Skill semver (`version` in this file) i
 **中文：**
 
 - 本仓库根目录 `README.md`：安装、参数、轮询、语言表与边界说明的权威来源
+- 本仓库根目录 `README_ZH.md`：`README.md` 的简体中文镜像，章节与英文版逐段对应
 - `docs/ARCHITECTURE.md`：`Client` → `VideoResource` → `_http` 数据流
 
 回答用户时应与上述文档保持一致；本文件中的技能 `version` 与 PyPI SDK 版本独立维护，发布新 SDK 后可分别更新 `requirements.txt` 与技能 `version`（semver）。

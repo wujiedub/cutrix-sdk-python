@@ -332,6 +332,163 @@ def test_translate_file_raises_when_local_file_is_missing(tmp_path: Path) -> Non
     assert str(missing) in str(exc_info.value)
 
 
+# ---------------------------------------------------------------------------
+# Subtitle region tests
+# ---------------------------------------------------------------------------
+
+
+def _captured_handler(
+    captured: list[httpx.Request],
+) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_SUCCESS_ENVELOPE)
+
+    return httpx.MockTransport(handler)
+
+
+def _multipart_value(body: str, field_name: str) -> str | None:
+    """Return the value of a text part inside a multipart/form-data request body."""
+    marker = f'name="{field_name}"'
+    index = body.find(marker)
+    if index == -1:
+        return None
+    remainder = body[index + len(marker):]
+    _, value = remainder.split("\r\n\r\n", 1)
+    return value.split("\r\n", 1)[0]
+
+
+def _write_video(tmp_path: Path) -> Path:
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
+    return file_path
+
+
+def test_translate_sends_subtitle_region_fields(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    try:
+        client.video.translate(
+            file_path=file_path,
+            target_lang="zh",
+            subtitle_region_top_left=(34, 477),
+            subtitle_region_bottom_right=(282, 538),
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert _multipart_value(body, "erase_subtitle_type") == "region"
+    assert _multipart_value(body, "erase_subtitle_region") == "[34,477,282,538]"
+
+
+def test_translate_keeps_whole_screen_default_without_subtitle_region(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    try:
+        client.video.translate(file_path=file_path, target_lang="zh")
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert 'name="erase_subtitle_type"' not in body
+    assert 'name="erase_subtitle_region"' not in body
+
+
+def test_translate_formats_fractional_subtitle_region_coordinates(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    try:
+        client.video.translate(
+            file_path=file_path,
+            target_lang="zh",
+            subtitle_region_top_left=(34.5, 477),
+            subtitle_region_bottom_right=(282.0, 538),
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert _multipart_value(body, "erase_subtitle_region") == "[34.5,477,282,538]"
+
+
+@pytest.mark.parametrize(
+    ("top_left", "bottom_right", "expected"),
+    [
+        ((34, 477), None, "must be provided together"),
+        (None, (282, 538), "must be provided together"),
+        ((34, 477), (34, 538), "must be to the bottom-right"),
+        ((34, 477), (282, 400), "must be to the bottom-right"),
+        ((-1, 477), (282, 538), "must not be negative"),
+        (("a", 477), (282, 538), "must be a number of pixels"),
+        ((34,), (282, 538), "must be an (x, y) pair"),
+    ],
+)
+def test_translate_rejects_invalid_subtitle_region(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    top_left: object,
+    bottom_right: object,
+    expected: str,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    try:
+        with pytest.raises(SDKError) as exc_info:
+            client.video.translate(
+                file_path=file_path,
+                target_lang="zh",
+                subtitle_region_top_left=top_left,  # type: ignore[arg-type]
+                subtitle_region_bottom_right=bottom_right,  # type: ignore[arg-type]
+            )
+    finally:
+        client.close()
+
+    assert expected in str(exc_info.value)
+    # The region is validated before the upload, so nothing was sent to the API.
+    assert captured == []
+
+
+def test_translate_file_forwards_subtitle_region(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    try:
+        client.video.translate_file(
+            file_path=file_path,
+            target_lang="zh",
+            subtitle_region_top_left=(130, 925),
+            subtitle_region_bottom_right=(609, 1101),
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert _multipart_value(body, "erase_subtitle_type") == "region"
+    assert _multipart_value(body, "erase_subtitle_region") == "[130,925,609,1101]"
+
+
 def test_get_task_returns_typed_model() -> None:
     transport = httpx.MockTransport(lambda _: httpx.Response(200, json=_TASK_DETAIL_ENVELOPE))
     client = Client(api_key="sk-test", http_client=httpx.Client(transport=transport))
