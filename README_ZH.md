@@ -493,7 +493,6 @@ client = Client(
     api_key="...",
     base_url="https://www.cutrix.cc/v1",  # 默认值
     timeout=60.0,                          # 请求超时（秒），默认 30.0
-    headers={"X-Custom-Header": "value"}, # 追加到每个请求的自定义头
 )
 ```
 

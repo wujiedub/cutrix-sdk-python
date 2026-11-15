@@ -8,6 +8,7 @@
 
 ## [Unreleased]
 
+- `README.md`、`README_ZH.md`、`clawhub/cutrix-video-translate/SKILL.md`：删除 `Client(...)` 示例中虚构的 `headers={"X-Custom-Header": "value"}` 一行（`headers` 参数本身保留，仍见 `docs/ARCHITECTURE.md` 与客户端签名）
 - `README.md`、`README_ZH.md`、`docs/ARCHITECTURE.md`：技能目录路径由已改名的 `clawhub/cutrix-python-sdk/` 更正为 `clawhub/cutrix-video-translate/`
 - 新增 `README_ZH.md`：`README.md` 的简体中文镜像，章节 / 表格 / 代码块与英文版逐段对应，两份文档顶部互设切换链接；`AGENTS.md` 文档规范与 `clawhub` 技能权威文档列表已登记该镜像，改 `README.md` 时须同步中文版
 - `README.md`：示例中的 `api_key` 不再写成 `sk-...`，统一为 `api_key="..."`（shell 示例用 `CUTRIX_API_KEY=<your-api-key>`），并在 `Authentication` 说明 Key 是原样透传的不透明字符串、无固定格式、不加 `Bearer` 前缀；`AGENTS.md`、`docs/project-memory.md`、`docs/sdk-product-spec.md` 的占位符同步

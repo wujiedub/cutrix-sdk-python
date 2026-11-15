@@ -392,7 +392,6 @@ client = Client(
     api_key="...",
     base_url="https://www.cutrix.cc/v1",
     timeout=60.0,
-    headers={"X-Custom-Header": "value"},
 )
 ```
 
