@@ -489,6 +489,208 @@ def test_translate_file_forwards_subtitle_region(
     assert _multipart_value(body, "erase_subtitle_region") == "[130,925,609,1101]"
 
 
+# ---------------------------------------------------------------------------
+# Subtitle (origin_srt / target_srt) upload tests
+# ---------------------------------------------------------------------------
+
+
+def _write_srt(tmp_path: Path, name: str, content: str) -> Path:
+    srt_path = tmp_path / name
+    srt_path.write_text(content, encoding="utf-8")
+    return srt_path
+
+
+def _multipart_file_part(body: str, field_name: str) -> str | None:
+    """Return the raw bytes of a *file* part, or ``None`` when the field is absent.
+
+    A file part carries ``filename=`` in its Content-Disposition, followed by any
+    extra headers (e.g. ``Content-Type``) and a blank line before the content,
+    which runs up to the next ``\r\n--`` boundary delimiter.
+    """
+    import re
+
+    match = re.search(
+        rf'name="{field_name}"; filename="[^"]*".*?\r\n\r\n(.*?)\r\n--',
+        body,
+        flags=re.DOTALL,
+    )
+    return match.group(1) if match else None
+
+
+def test_translate_uploads_origin_srt(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    srt = "1\n00:00:01,000 --> 00:00:02,000\nHola\n"
+    srt_path = _write_srt(tmp_path, "source.srt", srt)
+    try:
+        client.video.translate(
+            file_path=file_path,
+            target_lang="zh",
+            origin_srt=srt_path,
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert 'name="origin_srt"; filename="source.srt"' in body
+    assert _multipart_file_part(body, "origin_srt") == srt
+
+
+def test_translate_uploads_target_srt(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    srt = "1\n00:00:01,000 --> 00:00:02,000\n\u4f60\u597d\n"
+    srt_path = _write_srt(tmp_path, "target.srt", srt)
+    try:
+        client.video.translate(
+            file_path=file_path,
+            target_lang="zh",
+            target_srt=srt_path,
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert 'name="target_srt"; filename="target.srt"' in body
+    assert _multipart_file_part(body, "target_srt") == srt
+
+
+def test_translate_uploads_both_srt_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    origin = _write_srt(tmp_path, "o.srt", "origin text\n")
+    target = _write_srt(tmp_path, "t.srt", "target text\n")
+    try:
+        client.video.translate(
+            file_path=file_path,
+            target_lang="zh",
+            origin_srt=origin,
+            target_srt=target,
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert _multipart_file_part(body, "origin_srt") == "origin text\n"
+    assert _multipart_file_part(body, "target_srt") == "target text\n"
+
+
+def test_translate_omits_srt_parts_when_not_provided(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    try:
+        client.video.translate(file_path=file_path, target_lang="zh")
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert 'name="origin_srt"' not in body
+    assert 'name="target_srt"' not in body
+
+
+def test_translate_raises_when_origin_srt_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    missing = tmp_path / "nope.srt"
+    try:
+        with pytest.raises(SDKError) as exc_info:
+            client.video.translate(
+                file_path=file_path,
+                target_lang="zh",
+                origin_srt=missing,
+            )
+    finally:
+        client.close()
+
+    assert str(missing) in str(exc_info.value)
+    assert "origin_srt" in str(exc_info.value)
+    # The .srt is read before the upload, so a missing file sends nothing.
+    assert captured == []
+
+
+def test_translate_file_forwards_srt_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    origin = _write_srt(tmp_path, "o.srt", "forwarded origin\n")
+    target = _write_srt(tmp_path, "t.srt", "forwarded target\n")
+    try:
+        client.video.translate_file(
+            file_path=file_path,
+            target_lang="zh",
+            origin_srt=origin,
+            target_srt=target,
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert _multipart_file_part(body, "origin_srt") == "forwarded origin\n"
+    assert _multipart_file_part(body, "target_srt") == "forwarded target\n"
+
+
+def test_translate_parses_input_srt_flags(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The server echoes whether it accepted each uploaded subtitle."""
+    envelope = {
+        "code": 0,
+        "message": "success",
+        "detail": {
+            "task_id": 945,
+            "required_minutes": 1,
+            "video_duration_seconds": 43.33,
+            "has_input_srt": True,
+            "has_input_target_srt": False,
+        },
+    }
+    client = _make_client(httpx.MockTransport(lambda _: httpx.Response(200, json=envelope)))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    origin = _write_srt(tmp_path, "o.srt", "origin\n")
+    try:
+        result = client.video.translate(
+            file_path=file_path,
+            target_lang="zh",
+            origin_srt=origin,
+        )
+    finally:
+        client.close()
+
+    assert result.has_input_srt is True
+    assert result.has_input_target_srt is False
+
+
 def test_get_task_returns_typed_model() -> None:
     transport = httpx.MockTransport(lambda _: httpx.Response(200, json=_TASK_DETAIL_ENVELOPE))
     client = Client(api_key="sk-test", http_client=httpx.Client(transport=transport))

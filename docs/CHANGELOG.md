@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+- `src/cutrix/resources/video.py`：`translate()` / `translate_file()` 新增 `origin_srt`、`target_srt` 参数，接受本地 `.srt` 字幕文件路径（`str | Path`）；`origin_srt` 跳过语音识别、`target_srt` 跳过翻译，均由新增的模块级 `_read_srt_part()` 在上传前读取，路径不存在抛 `SDKError`
+- `src/cutrix/_http.py`：`request_form()` 新增可选 `files=` 参数，将 `(filename, content, content_type)` 二进制部件与 `data` 文本部件合并到同一个 multipart 请求体；不传 `files` 时请求体与旧版本字节一致
+- `src/cutrix/models/video.py`：`VideoTranslateTaskResponse` 新增 `has_input_srt`、`has_input_target_srt` 两个 `bool` 字段（默认 `False`），回显服务端是否接受对应字幕
+- `tests/test_video_translate.py`：新增 7 例，覆盖 `origin_srt` / `target_srt` / 两者同时上传的 multipart 文件部件透传、未传时不出现 srt 字段、缺失文件在上传前抛 `SDKError`、`translate_file` 别名转发、`has_input_srt` 响应解析
+- `README.md`、`README_ZH.md`、`clawhub/cutrix-video-translate/SKILL.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：补充自带字幕文件参数说明、跳过阶段语义、上传前校验与服务端 `100001` 错误约定
+- 兼容性：兼容（新增可选关键字参数与响应字段；未传 `origin_srt`/`target_srt` 时请求体与旧版本完全一致）
+
 ---
 
 ## [0.0.6] [2025-11-15] - 发布 v0.0.6

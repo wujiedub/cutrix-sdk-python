@@ -86,7 +86,9 @@ ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 - `VideoResource.translate(...)` validates the local path and runs the upload flow
 - `VideoResource.translate(...)` maps Pythonic public parameters to the API form fields, for example `remove_cutrix_logo` -> `is_logo`
 - `VideoResource.translate(...)` validates `subtitle_region_top_left` / `subtitle_region_bottom_right` through `_format_subtitle_region()` (module level in `resources/video.py`) before the upload starts, then maps them to `erase_subtitle_type="region"` + `erase_subtitle_region="[x1,y1,x2,y2]"`; when both corners are omitted neither field is sent
-- `VideoResource.translate(...)` calls the shared HTTP helper for the final task creation request
+- `VideoResource.translate(...)` reads optional `origin_srt` / `target_srt` local files through `_read_srt_part()` (module level in `resources/video.py`) before the upload starts, so a missing path raises `SDKError` without costing a transfer; each present file becomes a `multipart/form-data` file part on the create request
+- `VideoResource.translate(...)` calls the shared HTTP helper for the final task creation request, passing text fields in `data=` and subtitle files in `files=`
+- `_http.py` `request_form(...)` merges `data` text parts (sent as `(None, value)`) with `files` binary parts (`(filename, content, content_type)`) into one multipart body; when `files` is omitted the request is byte-identical to earlier versions
 - `_http.py` sends the request and parses the response
 - `VideoResource.translate(...)` converts parsed data into a Pydantic model
 - User receives a typed response object

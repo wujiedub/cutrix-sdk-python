@@ -74,6 +74,8 @@ with Client(api_key="...") as client:
         lip_sync=False,            # optional — whether sync lips according to the translated voice
         # subtitle_region_top_left=(116, 903),      # optional — subtitle area, see "Subtitle region"
         # subtitle_region_bottom_right=(1810, 1021),  # optional — subtitle area, see "Subtitle region"
+        # origin_srt="./source.srt",  # optional — bring your own subtitles, see "Bring your own subtitles"
+        # target_srt="./translated.srt",  # optional — skip translation entirely
         # progress_callback=on_progress,  # optional — receives upload progress 0-100
     )
 
@@ -203,6 +205,49 @@ CUTRIX_API_KEY=<your-api-key> python scripts/live_translate_file_check.py \
   --erase-original-subtitle \
   --subtitle-region 116 903 1810 1021
 ```
+
+## Bring your own subtitles
+
+By default the pipeline runs **speech recognition → translation → dubbing** on the video
+audio. When you already have a subtitle file, pass it in and the SDK uploads it with the
+task so the server skips the stage it would otherwise compute:
+
+- `origin_srt` — a source-language `.srt`. Speech recognition is skipped and the
+  translation runs from your text instead of the audio.
+- `target_srt` — a target-language `.srt`. Translation is skipped entirely and the
+  pipeline goes straight to dubbing and burning subtitles.
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    result = client.video.translate(
+        file_path="./demo.mp4",
+        target_lang="zh",
+        origin_srt="./source.srt",   # optional — skip speech recognition
+        # target_srt="./translated.srt",  # optional — skip translation instead
+    )
+
+    print(result.has_input_srt)          # bool — server accepted origin_srt
+    print(result.has_input_target_srt)   # bool — server accepted target_srt
+```
+
+### Parameters
+
+| Parameter | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `origin_srt` | local path (`str` \| `Path`) | no | `None` | Source-language `.srt`; skips speech recognition when set |
+| `target_srt` | local path (`str` \| `Path`) | no | `None` | Target-language `.srt`; skips translation when set |
+
+Both are keyword-only and accepted by `translate()` and the `translate_file()` alias.
+They are sent as `multipart/form-data` file parts on the create request, alongside the
+`upload_video_id`; the video itself still goes through the normal COS upload.
+
+The file is read **before the video upload starts**, so a missing path raises `SDKError`
+without costing a full transfer. Format and content are validated server-side — a bad
+`.srt` returns business `code` `100001` (`detail` explains why). Omit both parameters to
+keep the audio-driven default; the request body then stays identical to earlier SDK
+versions.
 
 ## Supported languages
 

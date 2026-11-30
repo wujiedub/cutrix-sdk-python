@@ -70,6 +70,8 @@ with Client(api_key="...") as client:
         lip_sync=False,            # 可选 — 是否按翻译后的语音做口型同步
         # subtitle_region_top_left=(116, 903),      # 可选 — 字幕区域，见「字幕区域」
         # subtitle_region_bottom_right=(1810, 1021),  # 可选 — 字幕区域，见「字幕区域」
+        # origin_srt="./source.srt",  # 可选 — 自带字幕，见「自带字幕文件」
+        # target_srt="./translated.srt",  # 可选 — 直接跳过翻译
         # progress_callback=on_progress,  # 可选 — 接收 0-100 的上传进度
     )
 
@@ -182,6 +184,39 @@ CUTRIX_API_KEY=<your-api-key> python scripts/live_translate_file_check.py \
   --erase-original-subtitle \
   --subtitle-region 116 903 1810 1021
 ```
+
+## 自带字幕文件
+
+默认流程在视频音频上跑 **语音识别 → 翻译 → 配音**。如果你已经有字幕文件，传入后 SDK 会随任务一起上传，服务端会跳过它本要计算的那个阶段：
+
+- `origin_srt` — 源语言 `.srt`。跳过语音识别，改为从你的文本进行翻译。
+- `target_srt` — 目标语言 `.srt`。完全跳过翻译，流程直接进入配音和烧字幕。
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    result = client.video.translate(
+        file_path="./demo.mp4",
+        target_lang="zh",
+        origin_srt="./source.srt",   # 可选 — 跳过语音识别
+        # target_srt="./translated.srt",  # 可选 — 改为跳过翻译
+    )
+
+    print(result.has_input_srt)          # bool — 服务端是否接受 origin_srt
+    print(result.has_input_target_srt)   # bool — 服务端是否接受 target_srt
+```
+
+### 参数
+
+| 参数 | 类型 | 必填 | 默认 | 含义 |
+|---|---|---|---|---|
+| `origin_srt` | 本地路径（`str` \| `Path`） | 否 | `None` | 源语言 `.srt`；传入则跳过语音识别 |
+| `target_srt` | 本地路径（`str` \| `Path`） | 否 | `None` | 目标语言 `.srt`；传入则跳过翻译 |
+
+两者都是仅关键字参数，`translate()` 与别名 `translate_file()` 都接受。它们以 `multipart/form-data` 文件部件的形式随创建请求一起发送，与 `upload_video_id` 并存；视频本身仍走正常的 COS 上传。
+
+文件会在**视频开始上传之前**读取，因此路径不存在会抛 `SDKError`，不会白白浪费一次完整传输。格式与内容由服务端校验——不合法的 `.srt` 返回业务 `code` `100001`（`detail` 会说明原因）。两者都不传则保持音频驱动的默认流程，请求体与早期 SDK 版本完全一致。
 
 ## 支持的语言
 

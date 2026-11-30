@@ -32,6 +32,7 @@
 - `get_task(...)` 内部带有轻量节流，避免同一客户端实例超高频轮询状态
 - 当前保留 `scripts/live_translate_file_check.py`，会在创建任务后自动轮询 `get_task(...)`，直到终态或超时；支持 `--subtitle-region X1 Y1 X2 Y2` 验证字幕区域参数
 - `translate()` / `translate_file()` 支持 `subtitle_region_top_left`、`subtitle_region_bottom_right` 指定字幕区域左上角与右下角（源视频像素坐标），内部映射为 `erase_subtitle_type="region"` + `erase_subtitle_region="[x1,y1,x2,y2]"`；校验集中在 `resources/video.py` 的 `_format_subtitle_region()`，在上传前完成
+- `translate()` / `translate_file()` 支持 `origin_srt`、`target_srt` 传入本地 `.srt` 字幕文件路径，分别跳过语音识别 / 翻译；由 `resources/video.py` 的 `_read_srt_part()` 在上传前读取（路径不存在抛 `SDKError`），作为 `multipart/form-data` 文件部件随创建请求发送；`_http.py` 的 `request_form()` 新增可选 `files=` 参数承载二进制部件，不传时请求体与旧版本完全一致。`VideoTranslateTaskResponse` 新增 `has_input_srt` / `has_input_target_srt` 字段
 - 新增 `README_ZH.md`：`README.md` 的简体中文镜像，章节顺序 / 表格 / 代码块与英文版逐段对应，顶部互设切换语言链接；`AGENTS.md` 文档规范与 ClawHub 技能已要求改 `README.md` 时同步中文版
 - 已建立 AI 开发规则、产品设计规范和变更记录机制
 - 已建立单文件 changelog 和架构记忆文档
@@ -73,6 +74,8 @@ result = client.video.translate(
     remove_cutrix_logo=True,    # 可选，SDK 内部映射到 API 字段 is_logo
     subtitle_region_top_left=(130, 925),      # 可选，字幕区域左上角像素坐标
     subtitle_region_bottom_right=(609, 1101), # 可选，字幕区域右下角像素坐标
+    origin_srt="./source.srt",    # 可选，本地源语言 .srt，跳过语音识别
+    target_srt="./translated.srt",  # 可选，本地目标语言 .srt，跳过翻译
 )
 
 print(result.task_id)               # int
@@ -108,6 +111,7 @@ print(task.output_video_path)
 
 ## 最近重要变更
 
+- 2026-11-30：`client.video.translate(...)` / `translate_file(...)` 新增 `origin_srt`、`target_srt` 参数，支持上传本地 `.srt` 字幕以跳过语音识别 / 翻译；`_http.py` 的 `request_form()` 新增 `files=` 支持 multipart 文件部件，`VideoTranslateTaskResponse` 新增 `has_input_srt` / `has_input_target_srt`，配套 `tests/test_video_translate.py` 新增用例与 README / README_ZH / ClawHub 技能文档
 - 2026-11-15：`client.video` 新增 `get_srt_download_url()`、`get_voice_download_url()`、`get_sentence_list()` 三个翻译产物接口，配套 `TaskDownloadUrlResponse` / `SentenceListResponse` / `SentenceItem` 模型与 `tests/test_video_task_artifacts.py`；`_unwrap()` 错误文案改为优先 `display_message`
 - 2026-11-13：`client.video.translate(...)` / `translate_file(...)` 新增字幕区域两角点参数 `subtitle_region_top_left`、`subtitle_region_bottom_right`，映射到 API 字段 `erase_subtitle_type` / `erase_subtitle_region`，并补齐测试、README、ClawHub 技能文档与 live check 参数
 - 2026-03-25：全面 review 修复：UploadVideoSTS snake_case、cos 可选依赖、py.typed、mypy 错误码修复、VideoTaskDetailResponse.task_id alias、删除 setup.py、合并 CHANGELOG 重复条目、README 英文化

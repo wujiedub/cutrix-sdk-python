@@ -27,6 +27,11 @@ class VideoTranslateTaskResponse(BaseModel):
     task_id: int
     required_minutes: int
     video_duration_seconds: float
+    # Whether the server accepted an uploaded subtitle and skipped a stage:
+    # ``has_input_srt`` for ``origin_srt`` (skips speech recognition),
+    # ``has_input_target_srt`` for ``target_srt`` (skips translation).
+    has_input_srt: bool = False
+    has_input_target_srt: bool = False
 
 
 class UploadVideoSTS(BaseModel):

@@ -75,6 +75,24 @@ def _format_subtitle_region(
     )
 
 
+# SRT is plain text; the server reads the part body directly, so a text MIME
+# type keeps the upload unambiguous without relying on server-side sniffing.
+_SRT_MEDIA_TYPE = "text/plain"
+
+
+def _read_srt_part(path: str | Path, field_name: str) -> tuple[str, bytes, str]:
+    """Read one local subtitle file into an ``(filename, content, content_type)`` part.
+
+    Only existence is checked client-side; the server validates SRT format and
+    content and reports ``100001`` on a bad file, mirroring how the video upload
+    defers format checks to the server.
+    """
+    file = Path(path).expanduser()
+    if not file.is_file():
+        raise SDKError(f"Local {field_name} file does not exist: {file}")
+    return (file.name, file.read_bytes(), _SRT_MEDIA_TYPE)
+
+
 def _envelope_error_message(raw: dict[str, Any], code: Any) -> str:
     """Pick the most actionable text out of a failed API envelope.
 
@@ -112,6 +130,8 @@ class VideoResource:
         lip_sync: bool = False,
         subtitle_region_top_left: Point | None = None,
         subtitle_region_bottom_right: Point | None = None,
+        origin_srt: str | Path | None = None,
+        target_srt: str | Path | None = None,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
         """Upload a local file and create a video translation task.
@@ -140,6 +160,12 @@ class VideoResource:
                 which keeps the whole-screen default.
             subtitle_region_bottom_right: ``(x, y)`` pixel coordinate of the bottom-right corner
                 of the subtitle area. See ``subtitle_region_top_left``.
+            origin_srt: Optional local path to a source-language ``.srt`` subtitle file.
+                When provided, the server skips speech recognition and translates from
+                this text instead of the video audio.
+            target_srt: Optional local path to a target-language ``.srt`` subtitle file.
+                When provided, the server skips translation and goes straight to
+                dubbing/subtitling from this text.
             progress_callback: Optional callback receiving upload progress percentages from
                 0 to 100.
 
@@ -155,6 +181,14 @@ class VideoResource:
             subtitle_region_top_left,
             subtitle_region_bottom_right,
         )
+
+        # Read subtitle files before the upload too, so a missing/broken .srt fails
+        # fast instead of after the (expensive) video has already been transferred.
+        srt_files: dict[str, tuple[str, bytes, str]] = {}
+        if origin_srt is not None:
+            srt_files["origin_srt"] = _read_srt_part(origin_srt, "origin_srt")
+        if target_srt is not None:
+            srt_files["target_srt"] = _read_srt_part(target_srt, "target_srt")
 
         if progress_callback is not None:
             progress_callback(0)
@@ -183,6 +217,7 @@ class VideoResource:
                 lip_sync = lip_sync,
                 subtitle_region=subtitle_region,
             ),
+            files=srt_files,
         )
         detail = self._unwrap(raw)
         return VideoTranslateTaskResponse.model_validate(detail)
@@ -200,6 +235,8 @@ class VideoResource:
         lip_sync:bool = False,
         subtitle_region_top_left: Point | None = None,
         subtitle_region_bottom_right: Point | None = None,
+        origin_srt: str | Path | None = None,
+        target_srt: str | Path | None = None,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
         """Backward-compatible alias for :meth:`translate`."""
@@ -214,6 +251,8 @@ class VideoResource:
             lip_sync=lip_sync,
             subtitle_region_top_left=subtitle_region_top_left,
             subtitle_region_bottom_right=subtitle_region_bottom_right,
+            origin_srt=origin_srt,
+            target_srt=target_srt,
             progress_callback=progress_callback,
         )
 

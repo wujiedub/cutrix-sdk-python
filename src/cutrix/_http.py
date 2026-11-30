@@ -86,14 +86,23 @@ class HTTPClient:
         path: str,
         *,
         data: Mapping[str, str],
+        files: Mapping[str, tuple[str, bytes, str]] | None = None,
         params: Mapping[str, Any] | None = None,
         timeout: float | None = None,
     ) -> dict[str, Any]:
-        """Send a multipart/form-data request. httpx sets Content-Type automatically."""
-        # Pass all fields through `files=` as (None, value) tuples — this is
+        """Send a multipart/form-data request. httpx sets Content-Type automatically.
+
+        ``data`` holds text fields; ``files`` holds binary parts as
+        ``(filename, content, content_type)`` tuples (e.g. an ``origin_srt``
+        subtitle upload).  Both end up in the same multipart body.
+        """
+        # Pass every text field through `files=` as (None, value) tuples — this is
         # the httpx idiom for text-only multipart/form-data, matching browser
-        # FormData behaviour without requiring actual file objects.
-        multipart_fields = {k: (None, v) for k, v in data.items()}
+        # FormData behaviour without requiring actual file objects.  Real file
+        # parts merge in alongside them so one request can carry both.
+        multipart_fields: dict[str, Any] = {k: (None, v) for k, v in data.items()}
+        if files:
+            multipart_fields.update(files)
         response = self._client.request(
             method,
             self._build_url(path),

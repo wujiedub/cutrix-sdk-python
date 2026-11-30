@@ -81,9 +81,9 @@ client = Client(api_key=os.environ["CUTRIX_API_KEY"])
 
 ## API: `translate()` (local file) / 接口：`translate()`（本地文件）
 
-**English:** Primary method: `client.video.translate(...)`. **Required:** `file_path` (local path), `target_lang`. **Optional:** `source_lang` (default `"auto"`), `task_name`, `add_subtitle`, `erase_original_subtitle`, `remove_cutrix_logo`, `subtitle_region_top_left` / `subtitle_region_bottom_right` (subtitle area corners in pixels, only with `erase_original_subtitle`), `progress_callback` (upload progress 0–100). Returns immediately with `task_id`; processing is asynchronous—poll with `get_task()`.
+**English:** Primary method: `client.video.translate(...)`. **Required:** `file_path` (local path), `target_lang`. **Optional:** `source_lang` (default `"auto"`), `task_name`, `add_subtitle`, `erase_original_subtitle`, `remove_cutrix_logo`, `subtitle_region_top_left` / `subtitle_region_bottom_right` (subtitle area corners in pixels, only with `erase_original_subtitle`), `origin_srt` / `target_srt` (local `.srt` files to skip speech recognition / translation), `progress_callback` (upload progress 0–100). Returns immediately with `task_id`; processing is asynchronous—poll with `get_task()`.
 
-**中文：**主入口：`client.video.translate(...)`。**必填：**本地 `file_path`、`target_lang`。**可选：**`source_lang`（默认 `"auto"`）、`task_name`、`add_subtitle`、`erase_original_subtitle`、`remove_cutrix_logo`、`subtitle_region_top_left` / `subtitle_region_bottom_right`（字幕区域左上角与右下角像素坐标，仅在 `erase_original_subtitle` 生效）、`progress_callback`（上传进度 0–100）。调用后立即返回 `task_id`；实际处理在服务端异步进行，需用 `get_task()` 轮询。
+**中文：**主入口：`client.video.translate(...)`。**必填：**本地 `file_path`、`target_lang`。**可选：**`source_lang`（默认 `"auto"`）、`task_name`、`add_subtitle`、`erase_original_subtitle`、`remove_cutrix_logo`、`subtitle_region_top_left` / `subtitle_region_bottom_right`（字幕区域左上角与右下角像素坐标，仅在 `erase_original_subtitle` 生效）、`origin_srt` / `target_srt`（本地 `.srt` 文件，分别跳过语音识别 / 翻译）、`progress_callback`（上传进度 0–100）。调用后立即返回 `task_id`；实际处理在服务端异步进行，需用 `get_task()` 轮询。
 
 ```python
 from cutrix import Client
@@ -99,6 +99,8 @@ with Client(api_key="...") as client:
         remove_cutrix_logo=True,   # optional — maps to API field is_logo
         # subtitle_region_top_left=(130, 925),      # optional — subtitle area top-left corner (x, y)
         # subtitle_region_bottom_right=(609, 1101),  # optional — subtitle area bottom-right corner (x, y)
+        # origin_srt="./source.srt",  # optional — bring your own subtitles, see below
+        # target_srt="./translated.srt",  # optional — skip translation entirely
         # progress_callback=on_progress,  # optional — receives upload progress 0-100
     )
 
@@ -126,6 +128,24 @@ effect when `erase_original_subtitle=True`.
 视频分辨率。它们映射到 API 字段
 `erase_subtitle_type="region"` 与 `erase_subtitle_region="[x1,y1,x2,y2]"`，在
 `erase_original_subtitle=True` 时生效。
+
+### Bring your own subtitles / 自带字幕文件
+
+**English:** The default pipeline runs speech recognition → translation → dubbing on the
+video audio. Pass `origin_srt` (a source-language local `.srt`) to skip speech recognition,
+or `target_srt` (a target-language local `.srt`) to skip translation entirely. Each is sent
+as a `multipart/form-data` file part on the create request alongside `upload_video_id`; the
+video still goes through the normal COS upload. The file is read **before the upload** so a
+missing path raises `SDKError` without costing a transfer; format/content is validated
+server-side (bad `.srt` → business `code` `100001`). The response exposes
+`has_input_srt` / `has_input_target_srt` to confirm what the server accepted.
+
+**中文：**默认流程在音频上跑语音识别 → 翻译 → 配音。传入 `origin_srt`（源语言本地
+`.srt`）可跳过语音识别；传入 `target_srt`（目标语言本地 `.srt`）可完全跳过翻译。两者
+以 `multipart/form-data` 文件部件的形式随创建请求与 `upload_video_id` 一起发送；视频
+本身仍走正常 COS 上传。文件在**上传之前**读取，路径不存在会抛 `SDKError`，不会白白
+传输；格式与内容由服务端校验（不合法返回业务 `code` `100001`）。响应会用
+`has_input_srt` / `has_input_target_srt` 告知服务端实际接受了哪个字幕。
 
 ### Compatibility alias / 兼容别名
 
