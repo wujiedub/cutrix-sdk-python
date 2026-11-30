@@ -121,6 +121,14 @@ ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 - These three methods are deliberately not throttled; only `get_task(...)` carries the polling guard `_throttle_get_task()`
 - Artifact endpoints reject the request in the envelope (`code` `400001` / `100001` / `100003`), never via HTTP status, so the mapping stays inside `_unwrap()`
 
+### Re-translate (加译) Flow
+
+- User calls `client.video.translate_to_language(task_id=..., target_lang=..., ...)`
+- `VideoResource.translate_to_language(...)` builds the form through `_build_clone_form(...)` (same helper family as `_build_create_form`), which always sends `task_id` / `target_lang` and only includes `task_name`, `add_subtitle`, `subtitle_pos_y`, `is_logo`, `remove_background_audio` when the caller passed them — omitted fields make the server inherit the source task's value
+- `remove_cutrix_logo` reuses the `translate(...)` naming and maps to the API field `is_logo`
+- The method sends `POST /translate_video_task/translate_to_language` as multipart form data (no upload pipeline) and validates `detail` into `VideoTranslateToLanguageResponse`; the returned `task_id` is the new task, polled via `get_task(...)` like any other
+- `VideoTaskDetailResponse.able_to_clone` is the client-side gate for whether a task can be re-translated
+
 ### Envelope Error Text
 
 - `_envelope_error_message(raw, code)` in `resources/video.py` picks `display_message` first, then `message`, then `API returned code <code>`

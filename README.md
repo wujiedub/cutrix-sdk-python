@@ -502,6 +502,66 @@ missing or unreadable the call raises `APIError` with code `100001` and `detail.
 `intermediate_result_not_ready`, `intermediate_result_unparsable` or
 `sentence_list_not_ready`.
 
+## Translate to another language
+
+Once a task reaches `succeed`, you can clone it into **another target language** without
+re-uploading the video or re-running speech recognition. `translate_to_language()` reuses
+the proofread text and the recognition artifacts, continuing straight from the translation
+step, and returns a brand-new task:
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    clone = client.video.translate_to_language(
+        task_id=232466,       # required — a source task in status "succeed"
+        target_lang="ja",     # required — must differ from the source task's language
+        # task_name="ja cut",           # optional — omit to reuse the source name
+        # add_subtitle=True,            # optional — omit to reuse the source setting
+        # subtitle_pos_y=0.85,          # optional — subtitle vertical position
+        # remove_cutrix_logo=True,      # optional — maps to API field is_logo
+        # remove_background_audio=True, # optional — keep vocals only
+    )
+
+    print(clone.task_id)         # int — the NEW task; poll this one with get_task()
+    print(clone.source_task_id)  # int — the task it was cloned from
+    print(clone.used_credits)    # int — credits re-charged for the new language
+```
+
+`clone.task_id` is the new task. Poll it with `get_task()` until `status == "succeed"`,
+then read artifacts exactly as you would for a task created by `translate()`.
+
+### Parameters
+
+| Parameter | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `task_id` | `int` | yes | — | Source task; must be `succeed` and belong to this account |
+| `target_lang` | `str` | yes | — | New target language (BCP-47); must differ from the source task's |
+| `task_name` | `str` | no | reuse source | Name for the new task (max 512 chars) |
+| `add_subtitle` | `bool` | no | reuse source | Override subtitle burn-in |
+| `subtitle_pos_y` | `float` | no | reuse source | Subtitle vertical position ratio (~`0~1`) |
+| `remove_cutrix_logo` | `bool` | no | reuse source | Override the built-in logo; maps to API `is_logo` |
+| `remove_background_audio` | `bool` | no | reuse source | Override background-audio removal |
+
+Every optional parameter is sent **only when you pass it** — leaving it out makes the
+server inherit the source task's value. Pass it explicitly to override.
+
+### Which tasks can be cloned
+
+`get_task()` exposes `able_to_clone` so you can check before calling:
+
+```python
+task = client.video.get_task(task_id=232466)
+if task.status == "succeed" and task.able_to_clone:
+    client.video.translate_to_language(task_id=task.task_id, target_lang="ja")
+```
+
+It is `False` for tasks created more than **30 days** ago and for rewrite-type tasks
+(`type="rewrite"`), which have no reusable intermediate artifacts. A clone is always an
+independent single task and never joins a series/album. Cloning re-charges credits for the
+new language; failures return `100001` (bad target, source not `succeed`, no active plan),
+`100004` (unknown source task), `400005` (insufficient credits) or `429` (concurrency limit).
+
 ## Compatibility alias
 
 `client.video.translate_file(...)` is still available as a thin alias of

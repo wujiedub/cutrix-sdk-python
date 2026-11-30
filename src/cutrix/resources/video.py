@@ -15,6 +15,7 @@ from ..models import (
     UploadVideoInitResponse,
     VideoTaskDetailResponse,
     VideoTranslateTaskResponse,
+    VideoTranslateToLanguageResponse,
 )
 
 # The API field ``erase_subtitle_region`` carries the subtitle area as
@@ -256,6 +257,70 @@ class VideoResource:
             progress_callback=progress_callback,
         )
 
+    def translate_to_language(
+        self,
+        *,
+        task_id: int,
+        target_lang: str,
+        task_name: str | None = None,
+        add_subtitle: bool | None = None,
+        subtitle_pos_y: float | None = None,
+        remove_cutrix_logo: bool | None = None,
+        remove_background_audio: bool | None = None,
+    ) -> VideoTranslateToLanguageResponse:
+        """Clone an already-translated task into a new target language (加译).
+
+        Reuses the source task's proofread text and ASR/VSR intermediate results, so
+        speech recognition is skipped and processing resumes directly at the
+        translation step.  No video is re-uploaded.  The result is a brand-new,
+        independent task; poll its ``task_id`` with :meth:`get_task` until
+        ``status == "succeed"``, then read artifacts exactly as for a normal task.
+
+        Args:
+            task_id: Source task ID. Must belong to this account and be in
+                ``status == "succeed"``; a task older than 30 days or a rewrite-type
+                task has no reusable artifacts and will be rejected (see
+                :attr:`VideoTaskDetailResponse.able_to_clone`).
+            target_lang: New BCP-47 target language code. Must differ from the source
+                task's ``target_lang``.  See :data:`cutrix.TARGET_LANGUAGES`.
+            task_name: Optional name for the new task; when omitted the source task's
+                name is reused (max 512 characters).
+            add_subtitle: Optional override for burning subtitles; when omitted the
+                source task's setting is reused.
+            subtitle_pos_y: Optional subtitle vertical position ratio (about ``0~1``);
+                when omitted the source task's setting is reused.
+            remove_cutrix_logo: Optional override for the built-in logo; internally
+                maps to the API field ``is_logo``. When omitted the source is reused.
+            remove_background_audio: Optional override for keeping vocals only; when
+                omitted the source task's setting is reused.
+
+        Returns:
+            :class:`VideoTranslateToLanguageResponse` whose ``task_id`` is the **new**
+            task and ``source_task_id`` points back at ``task_id`` passed in.
+
+        Raises:
+            APIError: ``target_lang`` empty or equal to the source task's, the source
+                task is not ``succeed``, ``task_name`` too long, or no active plan
+                (``100001``); the source ``task_id`` missing or not yours (``100004``);
+                insufficient credits (``400005``); or concurrency limit reached
+                (``429``).
+        """
+        raw = self._http.request_form(
+            "POST",
+            "/translate_video_task/translate_to_language",
+            data=self._build_clone_form(
+                task_id=task_id,
+                target_lang=target_lang,
+                task_name=task_name,
+                add_subtitle=add_subtitle,
+                subtitle_pos_y=subtitle_pos_y,
+                remove_cutrix_logo=remove_cutrix_logo,
+                remove_background_audio=remove_background_audio,
+            ),
+        )
+        detail = self._unwrap(raw)
+        return VideoTranslateToLanguageResponse.model_validate(detail)
+
     def get_task(self, *, task_id: int) -> VideoTaskDetailResponse:
         """Fetch a video translation task by task ID."""
         self._throttle_get_task()
@@ -376,6 +441,36 @@ class VideoResource:
             # See: docs/ARCHITECTURE.md#client-to-resource-to-http
             form["erase_subtitle_type"] = "region"
             form["erase_subtitle_region"] = subtitle_region
+        return form
+
+    def _build_clone_form(
+        self,
+        *,
+        task_id: int,
+        target_lang: str,
+        task_name: str | None,
+        add_subtitle: bool | None,
+        subtitle_pos_y: float | None,
+        remove_cutrix_logo: bool | None,
+        remove_background_audio: bool | None,
+    ) -> dict[str, str]:
+        form: dict[str, str] = {
+            "task_id": str(task_id),
+            "target_lang": target_lang,
+        }
+        # Optional overrides are sent only when the caller set them, so the server
+        # inherits the source task's value otherwise.  Sending an explicit
+        # "false"/"0" would override rather than inherit.
+        if task_name is not None:
+            form["task_name"] = task_name
+        if add_subtitle is not None:
+            form["add_subtitle"] = str(add_subtitle).lower()
+        if subtitle_pos_y is not None:
+            form["subtitle_pos_y"] = str(subtitle_pos_y)
+        if remove_cutrix_logo is not None:
+            form["is_logo"] = str(remove_cutrix_logo).lower()
+        if remove_background_audio is not None:
+            form["remove_background_audio"] = str(remove_background_audio).lower()
         return form
 
     def _init_upload_video(self, file_name: str) -> UploadVideoInitResponse:

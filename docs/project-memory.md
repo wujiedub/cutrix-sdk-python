@@ -26,6 +26,7 @@
 - 已支持通过 `client.video.get_task(task_id=...)` 获取单个任务详情
 - 已支持 `client.video.get_srt_download_url(task_id=...)` 与 `client.video.get_voice_download_url(task_id=...)`，分别对接 `/get_task_srt_download_url`、`/get_task_voice_download_url`，返回 `TaskDownloadUrlResponse.url`（签名地址 12 小时有效，SDK 只给地址不下字节）
 - 已支持 `client.video.get_sentence_list(task_id=...)`，对接 `/get_sentence_list`，返回 `SentenceListResponse`：每句 `start`/`end` 为**毫秒**、`speaker`、`text`、`translated_text`，另带 `time_unit` 与 `sentence_count`
+- 已支持 `client.video.translate_to_language(task_id=..., target_lang=..., ...)`（加译），对接 `/translate_video_task/translate_to_language`，把一个 `succeed` 任务克隆到新目标语言（跳过语音识别、复用中间产物、不重新上传视频），返回 `VideoTranslateToLanguageResponse`（`task_id` 为新任务、`source_task_id` 回指源任务）；`task_name`/`add_subtitle`/`subtitle_pos_y`/`remove_cutrix_logo`(→`is_logo`)/`remove_background_audio` 均为可选覆盖，仅在传入时发送（不传沿用源任务），逻辑在 `_build_clone_form()`；`VideoTaskDetailResponse` 新增 `able_to_clone` 字段供调用前判断能否加译
 - 字幕下载沿用服务端非 free 套餐权益：free 套餐返回业务码 `100003`（`detail.reason=srt_requires_paid_plan`），SDK 抛 `APIError`，`code`/`detail` 需从 `raw_response` 读取
 - `_unwrap()` 抛出的 `APIError.message` 优先取 `display_message`、缺失时回退 `message`，逻辑集中在 `resources/video.py` 的 `_envelope_error_message()`；未给 `APIError` 增加新属性
 - 服务端的 `/get_task_video_download_url` 暂未在 SDK 暴露，译后视频地址仍走 `get_task(...).output_video_path`
@@ -111,6 +112,7 @@ print(task.output_video_path)
 
 ## 最近重要变更
 
+- 2026-11-30：新增 `client.video.translate_to_language(...)`（加译），对接服务端 `/translate_video_task/translate_to_language`，将已完成任务克隆到新目标语言（跳过语音识别、不重新上传）；新增 `VideoTranslateToLanguageResponse` 模型与 `VideoTaskDetailResponse.able_to_clone` 字段，配套 `tests/test_video_translate_to_language.py`（9 例）与 README / README_ZH / ClawHub 技能 / ARCHITECTURE 文档
 - 2026-11-30：`client.video.translate(...)` / `translate_file(...)` 新增 `origin_srt`、`target_srt` 参数，支持上传本地 `.srt` 字幕以跳过语音识别 / 翻译；`_http.py` 的 `request_form()` 新增 `files=` 支持 multipart 文件部件，`VideoTranslateTaskResponse` 新增 `has_input_srt` / `has_input_target_srt`，配套 `tests/test_video_translate.py` 新增用例与 README / README_ZH / ClawHub 技能文档
 - 2026-11-15：`client.video` 新增 `get_srt_download_url()`、`get_voice_download_url()`、`get_sentence_list()` 三个翻译产物接口，配套 `TaskDownloadUrlResponse` / `SentenceListResponse` / `SentenceItem` 模型与 `tests/test_video_task_artifacts.py`；`_unwrap()` 错误文案改为优先 `display_message`
 - 2026-11-13：`client.video.translate(...)` / `translate_file(...)` 新增字幕区域两角点参数 `subtitle_region_top_left`、`subtitle_region_bottom_right`，映射到 API 字段 `erase_subtitle_type` / `erase_subtitle_region`，并补齐测试、README、ClawHub 技能文档与 live check 参数

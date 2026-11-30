@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+- `src/cutrix/resources/video.py`：新增 `translate_to_language()`（加译），对接 `POST /translate_video_task/translate_to_language`，把一个 `succeed` 任务克隆到新目标语言（复用已校对文案与 ASR/VSR 中间产物、跳过语音识别、不重新上传视频）；必填 `task_id`、`target_lang`，可选覆盖 `task_name`、`add_subtitle`、`subtitle_pos_y`、`remove_cutrix_logo`（映射到 `is_logo`）、`remove_background_audio`，均由 `_build_clone_form()` 装配，仅在调用方传入时发送（不传则服务端沿用源任务值）
+- `src/cutrix/models/video.py`：新增 `VideoTranslateToLanguageResponse`（`task_id` 为新任务、`source_task_id` 回指源任务，另含 `target_lang`/`task_name`/`status`/`async_flow_id`/`used_credits`/`requested_credits`/`discount_rate`）；`VideoTaskDetailResponse` 新增 `able_to_clone: bool | None` 字段
+- `src/cutrix/models/__init__.py`、`src/cutrix/__init__.py`、`src/cutrix_sdk/__init__.py`：导出 `VideoTranslateToLanguageResponse`
+- `tests/test_video_translate_to_language.py`：新增 9 例，覆盖方法/路径/鉴权头、必填字段透传、未传可选字段不出现在请求体（沿用源任务语义）、显式 `False` 仍序列化为 `false`、`remove_cutrix_logo`→`is_logo` 映射、类型化响应解析、`extra="allow"`、业务码 `100004` 与 HTTP `429` 错误映射
+- `README.md`、`README_ZH.md`、`clawhub/cutrix-video-translate/SKILL.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：补充加译接口的参数表、“不传即沿用”语义、`able_to_clone` 可用性判断与失败码说明
+- 兼容性：兼容（新增方法与模型，`VideoTaskDetailResponse` 新增可选字段，不影响现有 API）
+
 - `src/cutrix/resources/video.py`：`translate()` / `translate_file()` 新增 `origin_srt`、`target_srt` 参数，接受本地 `.srt` 字幕文件路径（`str | Path`）；`origin_srt` 跳过语音识别、`target_srt` 跳过翻译，均由新增的模块级 `_read_srt_part()` 在上传前读取，路径不存在抛 `SDKError`
 - `src/cutrix/_http.py`：`request_form()` 新增可选 `files=` 参数，将 `(filename, content, content_type)` 二进制部件与 `data` 文本部件合并到同一个 multipart 请求体；不传 `files` 时请求体与旧版本字节一致
 - `src/cutrix/models/video.py`：`VideoTranslateTaskResponse` 新增 `has_input_srt`、`has_input_target_srt` 两个 `bool` 字段（默认 `False`），回显服务端是否接受对应字幕

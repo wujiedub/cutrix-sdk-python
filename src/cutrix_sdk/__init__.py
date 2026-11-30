@@ -14,6 +14,7 @@ from cutrix import (
     UploadVideoSTS,
     VideoTaskDetailResponse,
     VideoTranslateTaskResponse,
+    VideoTranslateToLanguageResponse,
 )
 
 __all__ = [
@@ -32,4 +33,5 @@ __all__ = [
     "UploadVideoSTS",
     "VideoTaskDetailResponse",
     "VideoTranslateTaskResponse",
+    "VideoTranslateToLanguageResponse",
 ]

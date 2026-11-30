@@ -278,6 +278,18 @@ for item in sentences.sentence_list:   # start / end 单位是毫秒
     print(int(item.start or 0), item.speaker, item.translated_text)
 ```
 
+## API: translate to another language (加译) / 接口：翻译成其它语言（加译）
+
+**English:** `client.video.translate_to_language(task_id=..., target_lang=..., ...)` clones an already-**`succeed`** task into a new target language. It reuses the proofread text and ASR/VSR artifacts, skips speech recognition, resumes at translation, and does **not** re-upload the video. Returns `VideoTranslateToLanguageResponse` whose `task_id` is the **new** task (`source_task_id` points back at the source); poll the new id with `get_task()` until `succeed`. **Required:** `task_id` (source, must be `succeed`), `target_lang` (must differ from the source). **Optional overrides** `task_name`, `add_subtitle`, `subtitle_pos_y`, `remove_cutrix_logo` (maps to `is_logo`), `remove_background_audio` — each is sent only when passed, otherwise the server inherits the source task's value. Cloning re-charges credits. `get_task()` exposes `able_to_clone` (`False` for tasks older than 30 days or `type="rewrite"`); prefer cloning only those with `able_to_clone=true`. A clone is always an independent single task. Failures: `100001` / `100004` / `400005` / `429`.
+
+**中文：**`client.video.translate_to_language(task_id=..., target_lang=..., ...)` 把一个**已完成（`succeed`）**的任务克隆到新的目标语言：复用已校对文案与 ASR/VSR 中间产物，跳过语音识别、从翻译步骤继续，**不重新上传视频**。返回 `VideoTranslateToLanguageResponse`，其 `task_id` 是**新任务**（`source_task_id` 回指源任务），需用 `get_task()` 轮询新 id 直到 `succeed`。**必填：**`task_id`（源任务，须 `succeed`）、`target_lang`（不能与源任务目标语言相同）。**可选覆盖**`task_name`、`add_subtitle`、`subtitle_pos_y`、`remove_cutrix_logo`（映射到 `is_logo`）、`remove_background_audio`——仅在传入时发送，不传则服务端沿用源任务值。加译会重新扣一次积分。`get_task()` 会返回 `able_to_clone`（创建超过 30 天或改写类任务 `type="rewrite"` 为 `false`），优先对 `able_to_clone=true` 的任务加译。克隆出的始终是独立单任务。失败码：`100001` / `100004` / `400005` / `429`。
+
+```python
+clone = client.video.translate_to_language(task_id=232466, target_lang="ja")
+print(clone.task_id, clone.source_task_id, clone.used_credits)
+# 然后用 get_task() 轮询 clone.task_id 直到 succeed，再取产物（与新建任务口径一致）
+```
+
 ## Language codes (aligned with repo `README.md`) / 语言代码（与仓库 `README.md` 一致）
 
 **English:** At runtime, prefer `SOURCE_LANGUAGES` and `TARGET_LANGUAGES` as the source of truth. The tables below mirror the public README; if they ever diverge, follow the constants + README in the repository.

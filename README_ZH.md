@@ -451,6 +451,57 @@ to_srt_time(400)   # '00:00:00,400'
 
 逐句数据是实时读取任务中间结果得到的；当该结果缺失或不可读时，调用抛 `APIError`，业务码 `100001`，`detail.reason` 为 `intermediate_result_not_ready`、`intermediate_result_unparsable` 或 `sentence_list_not_ready`。
 
+## 翻译成其它语言
+
+任务达到 `succeed` 后，可以把它克隆到**另一种目标语言**，无需重新上传视频、也无需重跑语音识别。`translate_to_language()` 复用已校对的文案与识别中间产物，直接从翻译步骤继续，并返回一个全新任务：
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    clone = client.video.translate_to_language(
+        task_id=232466,       # 必填 — 一个 status 为 succeed 的源任务
+        target_lang="ja",     # 必填 — 不能与源任务的目标语言相同
+        # task_name="ja cut",           # 可选 — 不传沿用源任务名
+        # add_subtitle=True,            # 可选 — 不传沿用源任务设置
+        # subtitle_pos_y=0.85,          # 可选 — 字幕纵向位置
+        # remove_cutrix_logo=True,      # 可选 — 映射到 API 字段 is_logo
+        # remove_background_audio=True, # 可选 — 仅保留人声
+    )
+
+    print(clone.task_id)         # int — 新任务；用 get_task() 轮询它
+    print(clone.source_task_id)  # int — 被克隆的源任务
+    print(clone.used_credits)    # int — 为新语言本次重新扣减的积分
+```
+
+`clone.task_id` 是新任务。用 `get_task()` 轮询它直到 `status == "succeed"`，之后取产物的方式与 `translate()` 创建的任务完全一致。
+
+### 参数
+
+| 参数 | 类型 | 必填 | 默认 | 含义 |
+|---|---|---|---|---|
+| `task_id` | `int` | 是 | — | 源任务；必须 `succeed` 且属于当前账号 |
+| `target_lang` | `str` | 是 | — | 新目标语言（BCP-47）；不能与源任务的目标语言相同 |
+| `task_name` | `str` | 否 | 沿用源任务 | 新任务名（最多 512 字符） |
+| `add_subtitle` | `bool` | 否 | 沿用源任务 | 覆盖是否烧录字幕 |
+| `subtitle_pos_y` | `float` | 否 | 沿用源任务 | 字幕纵向位置比例（约 `0~1`） |
+| `remove_cutrix_logo` | `bool` | 否 | 沿用源任务 | 覆盖内置 logo；映射到 API 字段 `is_logo` |
+| `remove_background_audio` | `bool` | 否 | 沿用源任务 | 覆盖是否去背景音 |
+
+每个可选参数**只在你显式传入时**才会发送——不传则服务端沿用源任务的值；传入即为覆盖。
+
+### 哪些任务可以加译
+
+`get_task()` 会返回 `able_to_clone`，可在调用前先判断：
+
+```python
+task = client.video.get_task(task_id=232466)
+if task.status == "succeed" and task.able_to_clone:
+    client.video.translate_to_language(task_id=task.task_id, target_lang="ja")
+```
+
+创建超过 **30 天** 的任务、以及改写类任务（`type="rewrite"`）该值为 `False`，它们没有可复用的中间产物。加译克隆出的始终是独立单任务，不会归入任何剧集合集。加译会按新目标语言重新扣一次积分；失败返回 `100001`（目标语言非法、源任务未完成、无有效套餐）、`100004`（源任务不存在）、`400005`（积分不足）或 `429`（并发已满）。
+
 ## 兼容别名
 
 `client.video.translate_file(...)` 仍保留，是 `client.video.translate(...)` 的薄别名。SDK 会完成整条上传链路：初始化 -> 上传云存储 -> 完成回调 -> 创建任务。

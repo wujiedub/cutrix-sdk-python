@@ -34,6 +34,31 @@ class VideoTranslateTaskResponse(BaseModel):
     has_input_target_srt: bool = False
 
 
+class VideoTranslateToLanguageResponse(BaseModel):
+    """Returned by client.video.translate_to_language(...).
+
+    Cloning an already-translated task into a new target language creates a
+    **new** independent task: ``task_id`` is that new task (poll it with
+    :meth:`~cutrix.resources.video.VideoResource.get_task`), while
+    ``source_task_id`` points back at the task it was cloned from.  The call is
+    accepted asynchronously — the new task starts in ``status``
+    ``"lang-clone-init"`` before moving into the normal translation pipeline.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    task_id: int
+    source_task_id: int
+    target_lang: str
+    task_name: str = ""
+    status: str | None = None
+    async_flow_id: str | None = None
+    # Credits are re-charged for the new target language on creation.
+    used_credits: int | None = None
+    requested_credits: int | None = None
+    discount_rate: float | None = None
+
+
 class UploadVideoSTS(BaseModel):
     # Fields use aliases to match the camelCase API response keys while
     # exposing Pythonic snake_case names to SDK users.
@@ -86,6 +111,10 @@ class VideoTaskDetailResponse(BaseModel):
     input_video_jpg: str = ""
     output_video_path: str = ""
     input_video_path: str = ""
+    # Whether ``translate_to_language`` can clone this task; ``False`` once the
+    # source is older than 30 days or is a rewrite-type task (no reusable
+    # intermediate artifacts).  Only meaningful alongside ``status == "succeed"``.
+    able_to_clone: bool | None = None
 
     @property
     def task_id(self) -> int:
