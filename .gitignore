@@ -33,3 +33,7 @@ ENV/
 *.log
 *.tmp
 *.swp
+
+# local API reference & e2e fixtures (not part of the package)
+server_api.md
+test_case/

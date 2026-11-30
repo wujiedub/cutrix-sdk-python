@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+- （待追加）
+
+---
+
+## [0.0.7] [2026-11-30] - 支持字幕上传与多语言加译
+
 - `src/cutrix/resources/video.py`：新增 `translate_to_language()`（加译），对接 `POST /translate_video_task/translate_to_language`，把一个 `succeed` 任务克隆到新目标语言（复用已校对文案与 ASR/VSR 中间产物、跳过语音识别、不重新上传视频）；必填 `task_id`、`target_lang`，可选覆盖 `task_name`、`add_subtitle`、`subtitle_pos_y`、`remove_cutrix_logo`（映射到 `is_logo`）、`remove_background_audio`，均由 `_build_clone_form()` 装配，仅在调用方传入时发送（不传则服务端沿用源任务值）
 - `src/cutrix/models/video.py`：新增 `VideoTranslateToLanguageResponse`（`task_id` 为新任务、`source_task_id` 回指源任务，另含 `target_lang`/`task_name`/`status`/`async_flow_id`/`used_credits`/`requested_credits`/`discount_rate`）；`VideoTaskDetailResponse` 新增 `able_to_clone: bool | None` 字段
 - `src/cutrix/models/__init__.py`、`src/cutrix/__init__.py`、`src/cutrix_sdk/__init__.py`：导出 `VideoTranslateToLanguageResponse`
