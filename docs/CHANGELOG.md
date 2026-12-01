@@ -12,6 +12,14 @@
 
 ---
 
+## [0.0.9] [2026-12-01] - 修复 PyPI 页面上的中文/相对链接
+
+- `README.md`、`README_ZH.md`：顶部的中/英文切换链接以及技能目录链接由相对路径改为绝对 GitHub URL（`https://github.com/wujiedub/cutrix-sdk-python/blob/main/...`），修复在 PyPI 项目页点击后 404 的问题（PyPI 只渲染 `pyproject.toml` 中 `readme` 指定的单一 README，相对链接无法解析）
+- `pyproject.toml`：新增 `[project.urls]`（Homepage / Repository / Documentation），使 PyPI 侧栏展示仓库与文档入口
+- 兼容性：兼容（仅文档与包元数据，无代码/公共 API 变更）
+
+---
+
 ## [0.0.8] [2026-12-01] - 新增端到端快速上手示例
 
 - `README.md`、`README_ZH.md`：在顶部“安装”后新增“Quick start / 快速上手”章节，给出一段带注释、可直接复制的端到端示例（本地文件创建任务 → `get_task()` 轮询 → `get_srt_download_url()` + `output_video_path` 下载字幕与成片 → `translate_to_language()` 加译到另一语言），并注明基于 URL 的创建尚未在 SDK 暴露

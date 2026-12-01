@@ -1,6 +1,6 @@
 # Cutrix Python SDK
 
-> 简体中文 | [English](README.md)
+> 简体中文 | [English](https://github.com/wujiedub/cutrix-sdk-python/blob/main/README.md)
 
 [Cutrix](https://www.cutrix.cc) AI 视频平台官方 Python SDK。几行 Python 即可完成视频翻译、配音与字幕。
 
@@ -108,7 +108,7 @@ with Client(api_key="your-cutrix-api-key") as client:
 
 ## Agent 集成（OpenClaw / ClawHub）
 
-面向编码代理与技能市场（例如 OpenClaw 生态的 [Claw Hub](https://clawhub.ai/)），本仓库附带了可直接发布的技能目录 [`clawhub/cutrix-video-translate/`](clawhub/cutrix-video-translate/README.md)，内含 `SKILL.md`、安装版本约束，以及把同样结构复制进使用「单目录一技能」的国内助手产品（例如 WorkBuddy 类技能目录）的说明。
+面向编码代理与技能市场（例如 OpenClaw 生态的 [Claw Hub](https://clawhub.ai/)），本仓库附带了可直接发布的技能目录 [`clawhub/cutrix-video-translate/`](https://github.com/wujiedub/cutrix-sdk-python/blob/main/clawhub/cutrix-video-translate/README.md)，内含 `SKILL.md`、安装版本约束，以及把同样结构复制进使用「单目录一技能」的国内助手产品（例如 WorkBuddy 类技能目录）的说明。
 
 ## 鉴权
 

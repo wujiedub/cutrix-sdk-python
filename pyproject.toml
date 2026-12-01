@@ -22,6 +22,11 @@ dependencies = [
   "pydantic>=2.7,<3.0",
 ]
 
+[project.urls]
+Homepage = "https://www.cutrix.cc"
+Repository = "https://github.com/wujiedub/cutrix-sdk-python"
+Documentation = "https://github.com/wujiedub/cutrix-sdk-python/blob/main/README.md"
+
 [project.optional-dependencies]
 dev = [
   "setuptools-scm[toml]>=8,<9",

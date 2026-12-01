@@ -1,6 +1,6 @@
 # Cutrix Python SDK
 
-> English | [简体中文](README_ZH.md)
+> English | [简体中文](https://github.com/wujiedub/cutrix-sdk-python/blob/main/README_ZH.md)
 
 The official Python SDK for the [Cutrix](https://www.cutrix.cc) AI video platform.
 Translate, dub, and add subtitles to videos with a few lines of Python.
@@ -113,7 +113,7 @@ with Client(api_key="your-cutrix-api-key") as client:
 
 ## Agent integrations (OpenClaw / ClawHub)
 
-For coding agents and skill marketplaces (for example [Claw Hub](https://clawhub.ai/) in the OpenClaw ecosystem), this repository ships a ready-to-publish skill folder at [`clawhub/cutrix-video-translate/`](clawhub/cutrix-video-translate/README.md). It contains `SKILL.md`, install pins, and notes for copying the same layout into domestic assistant products that use per-folder skills (for example WorkBuddy-style skill directories).
+For coding agents and skill marketplaces (for example [Claw Hub](https://clawhub.ai/) in the OpenClaw ecosystem), this repository ships a ready-to-publish skill folder at [`clawhub/cutrix-video-translate/`](https://github.com/wujiedub/cutrix-sdk-python/blob/main/clawhub/cutrix-video-translate/README.md). It contains `SKILL.md`, install pins, and notes for copying the same layout into domestic assistant products that use per-folder skills (for example WorkBuddy-style skill directories).
 
 ## Authentication
 
