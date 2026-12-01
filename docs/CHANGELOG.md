@@ -8,7 +8,14 @@
 
 ## [Unreleased]
 
+- （待追加）
+
+---
+
+## [0.0.8] [2026-12-01] - 新增端到端快速上手示例
+
 - `README.md`、`README_ZH.md`：在顶部“安装”后新增“Quick start / 快速上手”章节，给出一段带注释、可直接复制的端到端示例（本地文件创建任务 → `get_task()` 轮询 → `get_srt_download_url()` + `output_video_path` 下载字幕与成片 → `translate_to_language()` 加译到另一语言），并注明基于 URL 的创建尚未在 SDK 暴露
+- 兼容性：兼容（纯文档新增，无代码变更）
 
 ---
 
