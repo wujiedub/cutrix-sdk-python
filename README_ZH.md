@@ -41,7 +41,7 @@ SUCCESS = {"succeed"}
 FAILURE = {"failed"}
 
 
-def wait_until_done(client: Client, task_id: int, *, timeout: float = 900.0, interval: float = 5.0):
+def wait_until_done(client: Client, task_id: int, *, timeout: float = 1200.0, interval: float = 20.0):
     """轮询 get_task() 直到任务进入终态，然后返回任务详情。"""
     deadline = time.monotonic() + timeout
     while True:
@@ -73,7 +73,7 @@ with Client(api_key="your-cutrix-api-key") as client:
     #    传 target_srt="./done.srt" 可跳过翻译、直接进入配音。
     created = client.video.translate(
         file_path="./demo.mp4",  # 待翻译的本地视频
-        source_lang="auto",      # "auto" 自动识别口播语言，也可直接指定如 "en"
+        source_lang="auto",      # "auto" 自动识别口播语言，也可直接指定如 "pt", 语言代码可参考后续表格
         target_lang="zh",        # 翻译成中文
         add_subtitle=True,       # 把译文烧录进输出视频
         task_name="quickstart",  # 可选的人类可读任务名
