@@ -27,6 +27,90 @@ with Client(api_key="...") as client:
 pip install cutrix-video-translate-sdk
 ```
 
+## Quick start
+
+A complete, copy-paste end-to-end flow: create a translation task, poll it until it
+finishes, download the translated subtitles and dubbed video, then re-translate the
+same finished task into another language. Everything below runs against the public
+API with only the calls the SDK already exposes — no other section required.
+
+```python
+import time
+
+import httpx
+
+from cutrix import Client
+
+SUCCESS = {"succeed"}
+FAILURE = {"failed"}
+
+
+def wait_until_done(client: Client, task_id: int, *, timeout: float = 1200.0, interval: float = 10.0):
+    """Poll get_task() until the task reaches a terminal status, then return it."""
+    deadline = time.monotonic() + timeout
+    while True:
+        task = client.video.get_task(task_id=task_id)
+        print(f"task {task_id}: {task.status}")
+        if task.status in SUCCESS:
+            return task
+        if task.status in FAILURE:
+            # failed_message maps known failed_code values to readable text
+            raise RuntimeError(f"task {task_id} failed: {task.failed_message}")
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"task {task_id} did not finish within {timeout}s")
+        time.sleep(interval)  # get_task() is soft rate-limited to 1 call/second/client
+
+
+def download(url: str, dest: str) -> None:
+    """Stream a pre-signed URL (valid ~12h) down to a local file."""
+    with httpx.stream("GET", url, follow_redirects=True) as resp:
+        resp.raise_for_status()
+        with open(dest, "wb") as fh:
+            for chunk in resp.iter_bytes():
+                fh.write(chunk)
+
+
+with Client(api_key="your-cutrix-api-key") as client:
+    # 1) Create a translation task from a local file. The SDK handles the whole
+    #    upload for you (init -> upload to cloud storage -> complete -> create).
+    #    Tip: pass origin_srt="./source.srt" to skip speech recognition, or
+    #    target_srt="./done.srt" to skip translation and go straight to dubbing.
+    created = client.video.translate(
+        file_path="./demo.mp4",  # local video to translate
+        source_lang="pt",        # "auto" detects the spoken language; or pin e.g. "pt", refer to the language code below
+        target_lang="zh",        # translate into Chinese
+        add_subtitle=True,       # burn the translated subtitles into the output video
+        task_name="quickstart",  # optional human-readable label
+    )
+    task_id = created.task_id
+    print("created task:", task_id, "| est. cost (min):", created.required_minutes)
+
+    # 2) Wait for the translation to finish (status: pending -> started -> succeed).
+    wait_until_done(client, task_id)
+
+    # 3) Fetch the results. Subtitles come from a dedicated pre-signed URL; the
+    #    dubbed video URL lives on the completed task record (output_video_path).
+    srt_url = client.video.get_srt_download_url(task_id=task_id).url
+    video_url = client.video.get_task(task_id=task_id).output_video_path
+    download(srt_url, "translated.srt")
+    download(video_url, "translated.mp4")
+    print("saved translated.srt + translated.mp4")
+
+    # 4) Re-translate the SAME finished task into another language (clone / 加译).
+    #    It reuses the proofread text and recognition artifacts — no re-upload and no
+    #    second speech recognition — and returns a brand-new task to poll.
+    clone = client.video.translate_to_language(task_id=task_id, target_lang="ja")
+    print("cloned -> Japanese, new task:", clone.task_id, "(from", clone.source_task_id, ")")
+    wait_until_done(client, clone.task_id)
+    download(client.video.get_task(task_id=clone.task_id).output_video_path, "translated_ja.mp4")
+    print("saved translated_ja.mp4")
+```
+
+> **Submitting by URL:** the Cutrix API can also ingest a public video link instead of
+> an upload (`url` and `upload_video_id` are two interchangeable ways to create a task),
+> but this Python SDK currently exposes only the `file_path` upload path. Pass a local
+> file for now; URL-based creation is a planned addition.
+
 ## Agent integrations (OpenClaw / ClawHub)
 
 For coding agents and skill marketplaces (for example [Claw Hub](https://clawhub.ai/) in the OpenClaw ecosystem), this repository ships a ready-to-publish skill folder at [`clawhub/cutrix-video-translate/`](clawhub/cutrix-video-translate/README.md). It contains `SKILL.md`, install pins, and notes for copying the same layout into domestic assistant products that use per-folder skills (for example WorkBuddy-style skill directories).

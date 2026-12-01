@@ -26,6 +26,86 @@ with Client(api_key="...") as client:
 pip install cutrix-video-translate-sdk
 ```
 
+## 快速上手
+
+一段可直接复制的端到端完整流程：创建翻译任务、轮询直到完成、下载翻译后的字幕与配音成片，再把同一个已完成任务翻译成另一种语言。以下代码全部只用到 SDK 已提供的接口，无需再翻其它章节。
+
+```python
+import time
+
+import httpx
+
+from cutrix import Client
+
+SUCCESS = {"succeed"}
+FAILURE = {"failed"}
+
+
+def wait_until_done(client: Client, task_id: int, *, timeout: float = 900.0, interval: float = 5.0):
+    """轮询 get_task() 直到任务进入终态，然后返回任务详情。"""
+    deadline = time.monotonic() + timeout
+    while True:
+        task = client.video.get_task(task_id=task_id)
+        print(f"任务 {task_id}: {task.status}")
+        if task.status in SUCCESS:
+            return task
+        if task.status in FAILURE:
+            # failed_message 会把已知的 failed_code 映射成可读文案
+            raise RuntimeError(f"任务 {task_id} 失败：{task.failed_message}")
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"任务 {task_id} 未在 {timeout}s 内完成")
+        time.sleep(interval)  # get_task() 内置每客户端 1 次/秒的软限流
+
+
+def download(url: str, dest: str) -> None:
+    """把一个预签名地址（有效期约 12 小时）流式下载到本地文件。"""
+    with httpx.stream("GET", url, follow_redirects=True) as resp:
+        resp.raise_for_status()
+        with open(dest, "wb") as fh:
+            for chunk in resp.iter_bytes():
+                fh.write(chunk)
+
+
+with Client(api_key="your-cutrix-api-key") as client:
+    # 1) 用本地文件创建翻译任务。SDK 会帮你跑完整个上传流程
+    #    （init -> 上传对象存储 -> complete -> 创建任务）。
+    #    提示：传 origin_srt="./source.srt" 可跳过语音识别，
+    #    传 target_srt="./done.srt" 可跳过翻译、直接进入配音。
+    created = client.video.translate(
+        file_path="./demo.mp4",  # 待翻译的本地视频
+        source_lang="auto",      # "auto" 自动识别口播语言，也可直接指定如 "en"
+        target_lang="zh",        # 翻译成中文
+        add_subtitle=True,       # 把译文烧录进输出视频
+        task_name="quickstart",  # 可选的人类可读任务名
+    )
+    task_id = created.task_id
+    print("已创建任务：", task_id, "| 预计消耗（分钟）：", created.required_minutes)
+
+    # 2) 等待翻译完成（状态：pending -> started -> succeed）。
+    wait_until_done(client, task_id)
+
+    # 3) 取回产物。字幕走专用的预签名地址；配音成片地址在已完成
+    #    任务记录的 output_video_path 字段上。
+    srt_url = client.video.get_srt_download_url(task_id=task_id).url
+    video_url = client.video.get_task(task_id=task_id).output_video_path
+    download(srt_url, "translated.srt")
+    download(video_url, "translated.mp4")
+    print("已保存 translated.srt + translated.mp4")
+
+    # 4) 把同一个已完成任务再翻译成另一种语言（clone / 加译）。
+    #    它复用已校对文案与识别中间产物——不重新上传、不再跑语音识别——
+    #    并返回一个全新任务供轮询。
+    clone = client.video.translate_to_language(task_id=task_id, target_lang="ja")
+    print("已克隆 -> 日语，新任务：", clone.task_id, "（源任务", clone.source_task_id, "）")
+    wait_until_done(client, clone.task_id)
+    download(client.video.get_task(task_id=clone.task_id).output_video_path, "translated_ja.mp4")
+    print("已保存 translated_ja.mp4")
+```
+
+> **用 URL 提交：** Cutrix 服务端也支持用公网视频直链代替上传（`url` 与 `upload_video_id`
+> 是创建任务的两种等价方式），但本 Python SDK 目前只开放了 `file_path` 上传这条路径。
+> 现阶段请传本地文件；基于 URL 的创建列入后续计划。
+
 ## Agent 集成（OpenClaw / ClawHub）
 
 面向编码代理与技能市场（例如 OpenClaw 生态的 [Claw Hub](https://clawhub.ai/)），本仓库附带了可直接发布的技能目录 [`clawhub/cutrix-video-translate/`](clawhub/cutrix-video-translate/README.md)，内含 `SKILL.md`、安装版本约束，以及把同样结构复制进使用「单目录一技能」的国内助手产品（例如 WorkBuddy 类技能目录）的说明。
