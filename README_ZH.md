@@ -176,6 +176,10 @@ with Client(api_key="...") as client:
     print(result.task_id, result.status)
 ```
 
+> 创建请求会阻塞直到服务端下载并探测完外链视频，慢速 CDN 下耗时可能远超 30s 的客户端默认超时。
+> 因此对 `url` 提交，SDK 会自动把这一次请求的超时抬到**至少 300 秒**（若你自定义了
+> `Client(timeout=...)` 且更大，则取你的值）。`file_path` 提交仍沿用常规的客户端超时。
+
 `translate()` 会立即返回 `task_id`，真正的翻译在服务端异步执行——用 `get_task()` 轮询直到完成。
 
 ## 字幕区域

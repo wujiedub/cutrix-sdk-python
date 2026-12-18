@@ -127,6 +127,12 @@ def _envelope_error_message(raw: dict[str, Any], code: Any) -> str:
 
 class VideoResource:
     _GET_TASK_MIN_INTERVAL_SECONDS = 1.0
+    # Creating a task from a URL is synchronous server-side: the API downloads and
+    # probes the remote video (to read its duration) before answering, so a slow CDN
+    # link can block well past the 30s client default.  Give this one call a generous
+    # floor so a legit link never surfaces as a client-side timeout (see the URL
+    # regression reported by users on a ~30s download).
+    _URL_CREATE_MIN_TIMEOUT_SECONDS = 300.0
 
     def __init__(self, http_client: HTTPClient) -> None:
         # See: docs/ARCHITECTURE.md#resource-layer
@@ -163,8 +169,11 @@ class VideoResource:
                 exclusive with ``url``.
             url: Publicly downloadable ``http(s)://`` video link.  The server downloads
                 it, so no file is uploaded and ``progress_callback`` never fires; the
-                returned task starts in ``status == "downloading"``.  Mutually exclusive
-                with ``file_path``.
+                returned task starts in ``status == "downloading"``.  Because the server
+                fetches the link synchronously before answering, this call uses a longer
+                request timeout (at least 300 seconds, or the client's own timeout when
+                larger) so a slow CDN link doesn't surface as a client-side timeout.
+                Mutually exclusive with ``file_path``.
             target_lang: BCP-47 language code for the output language.
                 See :data:`cutrix.TARGET_LANGUAGES` for supported values.
             source_lang: BCP-47 language code of the source audio, or ``"auto"`` for
@@ -246,6 +255,16 @@ class VideoResource:
             if progress_callback is not None:
                 progress_callback(100)
 
+        create_timeout: float | None = None
+        if url is not None:
+            # Only raise, never lower: honour a caller who already configured a
+            # longer client timeout, but lift the common 30s default for this slow
+            # endpoint so remote-download latency doesn't trip ReadTimeout.
+            create_timeout = max(
+                self._URL_CREATE_MIN_TIMEOUT_SECONDS,
+                self._http.timeout,
+            )
+
         raw = self._http.request_form(
             "POST",
             "/translate_video_task/create",
@@ -262,6 +281,7 @@ class VideoResource:
                 subtitle_region=subtitle_region,
             ),
             files=srt_files,
+            timeout=create_timeout,
         )
         detail = self._unwrap(raw)
         return VideoTranslateTaskResponse.model_validate(detail)

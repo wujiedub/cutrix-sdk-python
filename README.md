@@ -185,6 +185,12 @@ with Client(api_key="...") as client:
     print(result.task_id, result.status)
 ```
 
+> The create request blocks while the server downloads and probes the remote video, which
+> can take well over the 30s client default on a slow CDN. For `url` submissions the SDK
+> therefore raises that call's timeout to **at least 300 seconds** automatically (or to your
+> own `Client(timeout=...)` when you configure a larger value). `file_path` submissions keep
+> the normal client timeout.
+
 `translate()` returns immediately with a `task_id`. The actual translation runs
 asynchronously — use `get_task()` to poll for completion.
 

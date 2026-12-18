@@ -55,6 +55,7 @@ ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 - Responsibility: centralize all `httpx` usage
 - Responsibility: attach `Authorization: <api_key>`
 - Responsibility: handle `base_url`, `timeout`, and default headers
+- Responsibility: expose the client `timeout` as a read-only `HTTPClient.timeout` property so resources can raise it per-call for known-slow endpoints
 - Responsibility: build request URLs even when the caller passes a custom `httpx.Client`
 - Responsibility: parse JSON responses
 - Responsibility: raise structured SDK exceptions
@@ -88,6 +89,7 @@ ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 - `VideoResource.translate(...)` validates `subtitle_region_top_left` / `subtitle_region_bottom_right` through `_format_subtitle_region()` (module level in `resources/video.py`) before the upload starts, then maps them to `erase_subtitle_type="region"` + `erase_subtitle_region="[x1,y1,x2,y2]"`; when both corners are omitted neither field is sent
 - `VideoResource.translate(...)` reads optional `origin_srt` / `target_srt` local files through `_read_srt_part()` (module level in `resources/video.py`) before the upload starts, so a missing path raises `SDKError` without costing a transfer; each present file becomes a `multipart/form-data` file part on the create request
 - `VideoResource.translate(...)` calls the shared HTTP helper for the final task creation request, passing text fields in `data=` and subtitle files in `files=`
+- When the source is a `url`, `VideoResource.translate(...)` passes a per-call `timeout` to `request_form` = `max(_URL_CREATE_MIN_TIMEOUT_SECONDS=300.0, http_client.timeout)`, because the server downloads and probes the remote video synchronously before answering and can block past the 30s client default (`file_path` requests keep the plain client timeout). This is the only place a resource overrides the HTTP timeout; the override is read-only via `HTTPClient.timeout`
 - `_http.py` `request_form(...)` merges `data` text parts (sent as `(None, value)`) with `files` binary parts (`(filename, content, content_type)`) into one multipart body; when `files` is omitted the request is byte-identical to earlier versions
 - `_http.py` sends the request and parses the response
 - `VideoResource.translate(...)` converts parsed data into a Pydantic model

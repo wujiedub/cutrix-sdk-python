@@ -23,6 +23,7 @@
 - 已保留 `cutrix_sdk` 兼容导出层
 - 已有 `pytest` 测试骨架，覆盖资源装配、Bearer Token 和视频翻译路径
 - 创建任务支持两种来源（二选一必填）：本地文件上传链路（初始化上传、COS 上传、上传完成回调、再创建翻译任务），或公网视频直链 `url`（服务端代下载，跳过整段上传链路，任务初始 `status` 为 `downloading`）；`file_path` 与 `url` 同时传或都不传在发请求前抛 `SDKError`，`url` 协议前缀由 `resources/video.py` 的 `_validate_video_url()` 校验
+- 用 `url` 创建任务时，服务端会同步下载并探测外链视频后才返回，慢 CDN 下耗时可能超过 30s 客户端默认超时、以 `httpx.ReadTimeout` 报错（用户实测：某外链创建 ~30s、复现 ~48s）。`VideoResource.translate()` 针对该 create 请求单独传 `timeout=max(_URL_CREATE_MIN_TIMEOUT_SECONDS=300.0, http_client.timeout)`（只抬不降，尊重用户自定义的更大超时），`file_path` 路径不受影响；`_http.py` 为此新增只读 `HTTPClient.timeout` 属性。测试见 `tests/test_video_translate.py` 的 `test_translate_with_url_uses_extended_timeout` 等（通过 `request.extensions["timeout"]` 断言）
 - 已支持通过 `client.video.get_task(task_id=...)` 获取单个任务详情
 - 已支持 `client.video.get_srt_download_url(task_id=...)` 与 `client.video.get_voice_download_url(task_id=...)`，分别对接 `/get_task_srt_download_url`、`/get_task_voice_download_url`，返回 `TaskDownloadUrlResponse.url`（签名地址 12 小时有效，SDK 只给地址不下字节）
 - 已支持 `client.video.get_sentence_list(task_id=...)`，对接 `/get_sentence_list`，返回 `SentenceListResponse`：每句 `start`/`end` 为**毫秒**、`speaker`、`text`、`translated_text`，另带 `time_unit` 与 `sentence_count`

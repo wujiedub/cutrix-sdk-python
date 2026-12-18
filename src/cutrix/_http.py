@@ -116,6 +116,12 @@ class HTTPClient:
 
         return self._parse_json(response)
 
+    @property
+    def timeout(self) -> float:
+        """The client-level default request timeout, read by resources that need
+        to raise it for known-slow endpoints (see ``VideoResource.translate``)."""
+        return self._timeout
+
     def close(self) -> None:
         if self._owns_client:
             self._client.close()

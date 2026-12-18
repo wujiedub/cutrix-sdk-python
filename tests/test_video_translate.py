@@ -771,6 +771,67 @@ def test_translate_with_url_does_not_fire_progress_callback(
     assert progress == []
 
 
+def test_translate_with_url_uses_extended_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """URL create is a slow server-side download, so it must not stay on 30s."""
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _fail_if_upload_called(client, monkeypatch)
+    try:
+        client.video.translate(
+            url="https://cdn.example.com/demo.mp4",
+            target_lang="zh",
+        )
+    finally:
+        client.close()
+
+    assert len(captured) == 1
+    timeout = captured[0].extensions["timeout"]
+    assert timeout["read"] == 300.0
+    assert timeout["connect"] == 300.0
+
+
+def test_translate_with_url_respects_larger_client_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A caller-configured timeout longer than 300s must win (only raise, never lower)."""
+    captured: list[httpx.Request] = []
+    client = Client(
+        api_key="sk-test",
+        timeout=600.0,
+        http_client=httpx.Client(transport=_captured_handler(captured)),
+    )
+    _fail_if_upload_called(client, monkeypatch)
+    try:
+        client.video.translate(
+            url="https://cdn.example.com/demo.mp4",
+            target_lang="zh",
+        )
+    finally:
+        client.close()
+
+    assert captured[0].extensions["timeout"]["read"] == 600.0
+
+
+def test_translate_with_file_path_keeps_default_timeout(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The extended timeout applies to URL only; the upload path keeps the client default."""
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = tmp_path / "demo.mp4"
+    file_path.write_bytes(b"fake video bytes")
+    try:
+        client.video.translate(file_path=file_path, target_lang="zh")
+    finally:
+        client.close()
+
+    assert captured[0].extensions["timeout"]["read"] == 30.0
+
+
 def test_translate_with_url_parses_downloading_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
