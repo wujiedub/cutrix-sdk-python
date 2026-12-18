@@ -102,9 +102,10 @@ with Client(api_key="your-cutrix-api-key") as client:
     print("已保存 translated_ja.mp4")
 ```
 
-> **用 URL 提交：** Cutrix 服务端也支持用公网视频直链代替上传（`url` 与 `upload_video_id`
-> 是创建任务的两种等价方式），但本 Python SDK 目前只开放了 `file_path` 上传这条路径。
-> 现阶段请传本地文件；基于 URL 的创建列入后续计划。
+> **用 URL 提交：** 除了本地 `file_path`，也可以传 `url="https://..."` 指向一个公网可下载的
+> 视频直链——由服务端代下载，SDK 不再上传（因此 `progress_callback` 不会触发，任务初始
+> `status` 为 `downloading`）。`file_path` 与 `url` 互斥，二者必须且只能指定其一，详见下方
+> 「翻译视频」。
 
 ## Agent 集成（OpenClaw / ClawHub）
 
@@ -133,20 +134,20 @@ client = Client(api_key=os.environ["CUTRIX_API_KEY"])
 
 ## 翻译视频
 
-用本地文件提交一个翻译任务：
+用**本地文件**提交一个翻译任务（SDK 代你完成上传）：
 
 ```python
 from cutrix import Client
 
 with Client(api_key="...") as client:
     result = client.video.translate(
-        file_path="./demo.mp4",   # 必填 — 本地文件路径
+        file_path="./demo.mp4",   # file_path / url 二选一 — 本地视频路径
         target_lang="zh",          # 必填 — 目标语言（BCP-47）
         source_lang="auto",        # 可选 — 默认 "auto"（自动识别）
         task_name="my task",       # 可选 — 任务名称
         add_subtitle=True,         # 可选 — 是否把字幕烧进成片，默认 True
         erase_original_subtitle=False,  # 可选 — 是否擦除源视频的硬字幕
-        remove_cutrix_logo=True,   # 可选 — 是否去除成片中的 Cutrix 内置 logo
+        remove_cutrix_logo=False,  # 可选 — 是否去除成片中的 Cutrix 内置 logo；默认 False 保留（与 API is_logo 反向映射）
         lip_sync=False,            # 可选 — 是否按翻译后的语音做口型同步
         # subtitle_region_top_left=(116, 903),      # 可选 — 字幕区域，见「字幕区域」
         # subtitle_region_bottom_right=(1810, 1021),  # 可选 — 字幕区域，见「字幕区域」
@@ -158,6 +159,21 @@ with Client(api_key="...") as client:
     print(result.task_id)                   # int
     print(result.required_minutes)          # int   — 预计消耗的额度分钟数
     print(result.video_duration_seconds)    # float — 源视频时长（秒）
+```
+
+也可以直接提交一个**公网视频直链**，让服务端代下载——把 `file_path` 换成 `url`（二者必须
+且只能指定其一；因为没有上传，`progress_callback` 不会触发）：
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    result = client.video.translate(
+        url="https://cdn.example.com/demo.mp4",  # 公网 http(s) 视频直链
+        target_lang="zh",
+    )
+    # 服务端下载源文件期间，新任务的 status 为 "downloading"。
+    print(result.task_id, result.status)
 ```
 
 `translate()` 会立即返回 `task_id`，真正的翻译在服务端异步执行——用 `get_task()` 轮询直到完成。
@@ -545,7 +561,7 @@ with Client(api_key="...") as client:
         # task_name="ja cut",           # 可选 — 不传沿用源任务名
         # add_subtitle=True,            # 可选 — 不传沿用源任务设置
         # subtitle_pos_y=0.85,          # 可选 — 字幕纵向位置
-        # remove_cutrix_logo=True,      # 可选 — 映射到 API 字段 is_logo
+        # remove_cutrix_logo=True,      # 可选 — 去除 logo；与 API 字段 is_logo 反向映射
         # remove_background_audio=True, # 可选 — 仅保留人声
     )
 
@@ -565,7 +581,7 @@ with Client(api_key="...") as client:
 | `task_name` | `str` | 否 | 沿用源任务 | 新任务名（最多 512 字符） |
 | `add_subtitle` | `bool` | 否 | 沿用源任务 | 覆盖是否烧录字幕 |
 | `subtitle_pos_y` | `float` | 否 | 沿用源任务 | 字幕纵向位置比例（约 `0~1`） |
-| `remove_cutrix_logo` | `bool` | 否 | 沿用源任务 | 覆盖内置 logo；映射到 API 字段 `is_logo` |
+| `remove_cutrix_logo` | `bool` | 否 | 沿用源任务 | 是否去除 Cutrix 内置 logo；与 API `is_logo` 反向映射（`True`→`is_logo=false`） |
 | `remove_background_audio` | `bool` | 否 | 沿用源任务 | 覆盖是否去背景音 |
 
 每个可选参数**只在你显式传入时**才会发送——不传则服务端沿用源任务的值；传入即为覆盖。

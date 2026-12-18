@@ -82,9 +82,9 @@ ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 
 ### Client To Resource To HTTP
 
-- User calls `client.video.translate(file_path=...)`
-- `VideoResource.translate(...)` validates the local path and runs the upload flow
-- `VideoResource.translate(...)` maps Pythonic public parameters to the API form fields, for example `remove_cutrix_logo` -> `is_logo`
+- User calls `client.video.translate(file_path=...)` or `client.video.translate(url=...)`
+- `VideoResource.translate(...)` first enforces exactly one source: passing both `file_path` and `url`, or neither, raises `SDKError`. With `file_path` it validates the local path and runs the upload flow (init -> COS upload -> complete) and records `upload_video_id`; with `url` it skips the upload entirely, validates the link scheme through `_validate_video_url()` (module level in `resources/video.py`, must start with `http(s)://`), and leaves `upload_video_id` empty. `_build_create_form(...)` always sends both `url` and `upload_video_id` with exactly one non-empty, matching the server's interchangeable source fields
+- `VideoResource.translate(...)` maps Pythonic public parameters to the API form fields, for example `remove_cutrix_logo` -> `is_logo` **inversely** (`is_logo = not remove_cutrix_logo`, since `is_logo` is a keep-logo flag): `remove_cutrix_logo=False` (default) keeps the logo (`is_logo=true`), `True` removes it (`is_logo=false`)
 - `VideoResource.translate(...)` validates `subtitle_region_top_left` / `subtitle_region_bottom_right` through `_format_subtitle_region()` (module level in `resources/video.py`) before the upload starts, then maps them to `erase_subtitle_type="region"` + `erase_subtitle_region="[x1,y1,x2,y2]"`; when both corners are omitted neither field is sent
 - `VideoResource.translate(...)` reads optional `origin_srt` / `target_srt` local files through `_read_srt_part()` (module level in `resources/video.py`) before the upload starts, so a missing path raises `SDKError` without costing a transfer; each present file becomes a `multipart/form-data` file part on the create request
 - `VideoResource.translate(...)` calls the shared HTTP helper for the final task creation request, passing text fields in `data=` and subtitle files in `files=`
@@ -125,7 +125,7 @@ ClawHub / OpenClaw 技能资产（非运行时包的一部分）：
 
 - User calls `client.video.translate_to_language(task_id=..., target_lang=..., ...)`
 - `VideoResource.translate_to_language(...)` builds the form through `_build_clone_form(...)` (same helper family as `_build_create_form`), which always sends `task_id` / `target_lang` and only includes `task_name`, `add_subtitle`, `subtitle_pos_y`, `is_logo`, `remove_background_audio` when the caller passed them — omitted fields make the server inherit the source task's value
-- `remove_cutrix_logo` reuses the `translate(...)` naming and maps to the API field `is_logo`
+- `remove_cutrix_logo` reuses the `translate(...)` naming and maps inversely to the API field `is_logo` (`is_logo = not remove_cutrix_logo`) in `_build_clone_form(...)`, the same inversion used in `_build_create_form(...)`
 - The method sends `POST /translate_video_task/translate_to_language` as multipart form data (no upload pipeline) and validates `detail` into `VideoTranslateToLanguageResponse`; the returned `task_id` is the new task, polled via `get_task(...)` like any other
 - `VideoTaskDetailResponse.able_to_clone` is the client-side gate for whether a task can be re-translated
 

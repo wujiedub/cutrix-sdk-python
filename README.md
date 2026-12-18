@@ -106,10 +106,11 @@ with Client(api_key="your-cutrix-api-key") as client:
     print("saved translated_ja.mp4")
 ```
 
-> **Submitting by URL:** the Cutrix API can also ingest a public video link instead of
-> an upload (`url` and `upload_video_id` are two interchangeable ways to create a task),
-> but this Python SDK currently exposes only the `file_path` upload path. Pass a local
-> file for now; URL-based creation is a planned addition.
+> **Submitting by URL:** instead of a local `file_path`, you can pass `url="https://..."`
+> pointing at a public, downloadable video link — the server fetches it, so no upload
+> happens and `progress_callback` never fires (the task starts in status `downloading`).
+> `file_path` and `url` are mutually exclusive; provide exactly one. See "Translate a
+> video" below.
 
 ## Agent integrations (OpenClaw / ClawHub)
 
@@ -141,20 +142,20 @@ prefix, length, or other shape. Treat it as an opaque string.
 
 ## Translate a video
 
-Submit a translation task from a local file:
+Submit a translation task from a **local file** (the SDK uploads it for you):
 
 ```python
 from cutrix import Client
 
 with Client(api_key="...") as client:
     result = client.video.translate(
-        file_path="./demo.mp4",   # required — local file path
+        file_path="./demo.mp4",   # one of file_path / url — local video path
         target_lang="zh",          # required — target language (BCP-47)
         source_lang="auto",        # optional — default: "auto" (auto-detect)
         task_name="my task",       # optional — human-readable label
         add_subtitle=True,         # optional — burn subtitles into output, default True
         erase_original_subtitle=False,  # optional — erase hard-coded source subtitles
-        remove_cutrix_logo=True,   # optional — whether remove the build-in cutrix logo in the translated video
+        remove_cutrix_logo=False,  # optional — remove the built-in Cutrix logo; default False keeps it (maps inversely to API is_logo)
         lip_sync=False,            # optional — whether sync lips according to the translated voice
         # subtitle_region_top_left=(116, 903),      # optional — subtitle area, see "Subtitle region"
         # subtitle_region_bottom_right=(1810, 1021),  # optional — subtitle area, see "Subtitle region"
@@ -166,6 +167,22 @@ with Client(api_key="...") as client:
     print(result.task_id)                   # int
     print(result.required_minutes)          # int   — estimated quota cost
     print(result.video_duration_seconds)    # float — source video duration
+```
+
+Or submit a **public video link** and let the server download it — pass `url` instead
+of `file_path` (provide exactly one of the two; `progress_callback` does not fire
+because there is no upload):
+
+```python
+from cutrix import Client
+
+with Client(api_key="...") as client:
+    result = client.video.translate(
+        url="https://cdn.example.com/demo.mp4",  # public http(s) video link
+        target_lang="zh",
+    )
+    # While the server fetches the link, the new task reports status "downloading".
+    print(result.task_id, result.status)
 ```
 
 `translate()` returns immediately with a `task_id`. The actual translation runs
@@ -603,7 +620,7 @@ with Client(api_key="...") as client:
         # task_name="ja cut",           # optional — omit to reuse the source name
         # add_subtitle=True,            # optional — omit to reuse the source setting
         # subtitle_pos_y=0.85,          # optional — subtitle vertical position
-        # remove_cutrix_logo=True,      # optional — maps to API field is_logo
+        # remove_cutrix_logo=True,      # optional — remove logo; maps inversely to API is_logo
         # remove_background_audio=True, # optional — keep vocals only
     )
 
@@ -624,7 +641,7 @@ then read artifacts exactly as you would for a task created by `translate()`.
 | `task_name` | `str` | no | reuse source | Name for the new task (max 512 chars) |
 | `add_subtitle` | `bool` | no | reuse source | Override subtitle burn-in |
 | `subtitle_pos_y` | `float` | no | reuse source | Subtitle vertical position ratio (~`0~1`) |
-| `remove_cutrix_logo` | `bool` | no | reuse source | Override the built-in logo; maps to API `is_logo` |
+| `remove_cutrix_logo` | `bool` | no | reuse source | Remove the built-in Cutrix logo; maps inversely to API `is_logo` (`True`→`is_logo=false`) |
 | `remove_background_audio` | `bool` | no | reuse source | Override background-audio removal |
 
 Every optional parameter is sent **only when you pass it** — leaving it out makes the

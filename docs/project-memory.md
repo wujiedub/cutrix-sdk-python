@@ -22,11 +22,11 @@
 - 已有 `Client`、集中式 `_http.py`、`VideoResource` 和 `pydantic` 响应模型
 - 已保留 `cutrix_sdk` 兼容导出层
 - 已有 `pytest` 测试骨架，覆盖资源装配、Bearer Token 和视频翻译路径
-- 创建任务现在只支持本地文件上传链路：初始化上传、COS 上传、上传完成回调、再创建翻译任务
+- 创建任务支持两种来源（二选一必填）：本地文件上传链路（初始化上传、COS 上传、上传完成回调、再创建翻译任务），或公网视频直链 `url`（服务端代下载，跳过整段上传链路，任务初始 `status` 为 `downloading`）；`file_path` 与 `url` 同时传或都不传在发请求前抛 `SDKError`，`url` 协议前缀由 `resources/video.py` 的 `_validate_video_url()` 校验
 - 已支持通过 `client.video.get_task(task_id=...)` 获取单个任务详情
 - 已支持 `client.video.get_srt_download_url(task_id=...)` 与 `client.video.get_voice_download_url(task_id=...)`，分别对接 `/get_task_srt_download_url`、`/get_task_voice_download_url`，返回 `TaskDownloadUrlResponse.url`（签名地址 12 小时有效，SDK 只给地址不下字节）
 - 已支持 `client.video.get_sentence_list(task_id=...)`，对接 `/get_sentence_list`，返回 `SentenceListResponse`：每句 `start`/`end` 为**毫秒**、`speaker`、`text`、`translated_text`，另带 `time_unit` 与 `sentence_count`
-- 已支持 `client.video.translate_to_language(task_id=..., target_lang=..., ...)`（加译），对接 `/translate_video_task/translate_to_language`，把一个 `succeed` 任务克隆到新目标语言（跳过语音识别、复用中间产物、不重新上传视频），返回 `VideoTranslateToLanguageResponse`（`task_id` 为新任务、`source_task_id` 回指源任务）；`task_name`/`add_subtitle`/`subtitle_pos_y`/`remove_cutrix_logo`(→`is_logo`)/`remove_background_audio` 均为可选覆盖，仅在传入时发送（不传沿用源任务），逻辑在 `_build_clone_form()`；`VideoTaskDetailResponse` 新增 `able_to_clone` 字段供调用前判断能否加译
+- 已支持 `client.video.translate_to_language(task_id=..., target_lang=..., ...)`（加译），对接 `/translate_video_task/translate_to_language`，把一个 `succeed` 任务克隆到新目标语言（跳过语音识别、复用中间产物、不重新上传视频），返回 `VideoTranslateToLanguageResponse`（`task_id` 为新任务、`source_task_id` 回指源任务）；`task_name`/`add_subtitle`/`subtitle_pos_y`/`remove_cutrix_logo`(反向映射到`is_logo`)/`remove_background_audio` 均为可选覆盖，仅在传入时发送（不传沿用源任务），逻辑在 `_build_clone_form()`；`VideoTaskDetailResponse` 新增 `able_to_clone` 字段供调用前判断能否加译
 - 字幕下载沿用服务端非 free 套餐权益：free 套餐返回业务码 `100003`（`detail.reason=srt_requires_paid_plan`），SDK 抛 `APIError`，`code`/`detail` 需从 `raw_response` 读取
 - `_unwrap()` 抛出的 `APIError.message` 优先取 `display_message`、缺失时回退 `message`，逻辑集中在 `resources/video.py` 的 `_envelope_error_message()`；未给 `APIError` 增加新属性
 - 服务端的 `/get_task_video_download_url` 暂未在 SDK 暴露，译后视频地址仍走 `get_task(...).output_video_path`
@@ -66,13 +66,14 @@ from cutrix import Client
 client = Client(api_key="...")
 
 result = client.video.translate(
-    file_path="./demo.mp4",
+    file_path="./demo.mp4",   # 与 url 二选一：本地文件（SDK 代传）
+    # url="https://cdn.example.com/demo.mp4",  # 或公网视频直链（服务端代下载）
     target_lang="zh",           # 必填
     source_lang="auto",         # 可选，默认 "auto"
     task_name="demo",           # 可选
     add_subtitle=True,          # 可选，默认 True
     erase_original_subtitle=False,  # 可选，默认 False
-    remove_cutrix_logo=True,    # 可选，SDK 内部映射到 API 字段 is_logo
+    remove_cutrix_logo=False,   # 可选，默认 False 带水印；与 API is_logo 反向映射（True 去水印）
     subtitle_region_top_left=(130, 925),      # 可选，字幕区域左上角像素坐标
     subtitle_region_bottom_right=(609, 1101), # 可选，字幕区域右下角像素坐标
     origin_srt="./source.srt",    # 可选，本地源语言 .srt，跳过语音识别
@@ -112,6 +113,8 @@ print(task.output_video_path)
 
 ## 最近重要变更
 
+- 2026-12-18：修正 `remove_cutrix_logo` 与 API 字段 `is_logo`（保留水印标志）的反向语义——`is_logo = not remove_cutrix_logo`；`translate()` 默认保持 `False`（带水印），`translate_file()` 别名默认由误写的 `True` 改为 `False`，并修正 `_build_clone_form()`（加译）里未反转的 `is_logo` 映射；新增创建路径反转映射测试、修正加译测试断言，同步更新 docstring 与 README / README_ZH / SKILL / ARCHITECTURE 中“映射到 is_logo”的描述为“反向映射”
+- 2026-12-18：`client.video.translate(...)` / `translate_file(...)` 新增 `url` 参数，支持用公网 `http(s)://` 视频直链创建任务（服务端代下载、跳过本地上传、`progress_callback` 不触发）；`file_path` 改为与 `url` 二选一必填，同传/都不传抛 `SDKError`，协议校验在 `_validate_video_url()`；`VideoTranslateTaskResponse` 新增 `status` 字段回显 `downloading`；配套 `tests/test_video_translate.py` 新增 8 组用例与 README / README_ZH / ClawHub 技能 / ARCHITECTURE 文档
 - 2026-11-30：新增 `client.video.translate_to_language(...)`（加译），对接服务端 `/translate_video_task/translate_to_language`，将已完成任务克隆到新目标语言（跳过语音识别、不重新上传）；新增 `VideoTranslateToLanguageResponse` 模型与 `VideoTaskDetailResponse.able_to_clone` 字段，配套 `tests/test_video_translate_to_language.py`（9 例）与 README / README_ZH / ClawHub 技能 / ARCHITECTURE 文档
 - 2026-11-30：`client.video.translate(...)` / `translate_file(...)` 新增 `origin_srt`、`target_srt` 参数，支持上传本地 `.srt` 字幕以跳过语音识别 / 翻译；`_http.py` 的 `request_form()` 新增 `files=` 支持 multipart 文件部件，`VideoTranslateTaskResponse` 新增 `has_input_srt` / `has_input_target_srt`，配套 `tests/test_video_translate.py` 新增用例与 README / README_ZH / ClawHub 技能文档
 - 2026-11-15：`client.video` 新增 `get_srt_download_url()`、`get_voice_download_url()`、`get_sentence_list()` 三个翻译产物接口，配套 `TaskDownloadUrlResponse` / `SentenceListResponse` / `SentenceItem` 模型与 `tests/test_video_task_artifacts.py`；`_unwrap()` 错误文案改为优先 `display_message`

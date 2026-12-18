@@ -27,6 +27,9 @@ class VideoTranslateTaskResponse(BaseModel):
     task_id: int
     required_minutes: int
     video_duration_seconds: float
+    # When created from ``url`` the server is still fetching the link, so the new task
+    # starts in ``status == "downloading"``; the local-file upload path leaves it None.
+    status: str | None = None
     # Whether the server accepted an uploaded subtitle and skipped a stage:
     # ``has_input_srt`` for ``origin_srt`` (skips speech recognition),
     # ``has_input_target_srt`` for ``target_srt`` (skips translation).

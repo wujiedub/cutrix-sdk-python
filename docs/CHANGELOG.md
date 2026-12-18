@@ -8,7 +8,15 @@
 
 ## [Unreleased]
 
-- （待追加）
+- `src/cutrix/resources/video.py`：修正 `remove_cutrix_logo` 与 API 字段 `is_logo`（保留水印标志）的**反向语义**——`is_logo = not remove_cutrix_logo`（`False`→带水印 `is_logo=true`，`True`→去水印 `is_logo=false`）；`_build_create_form()` 统一改为 `str(not remove_cutrix_logo).lower()`，并修复 `_build_clone_form()`（加译）此前未反转、直接透传 `is_logo=remove_cutrix_logo` 的错误；`translate_file()` 别名的 `remove_cutrix_logo` 默认由误写的 `True` 改为与 `translate()` 一致的 `False`；`translate()`/`translate_to_language()` docstring 同步说明反向映射与新默认值
+- `tests/test_video_translate.py`、`tests/test_video_translate_to_language.py`：新增创建路径 `remove_cutrix_logo`→`is_logo` 反向映射断言（默认 `is_logo=true`、`True` 时 `is_logo=false`），并修正加译测试中基于旧直接映射的断言
+- `README.md`、`README_ZH.md`、`clawhub/cutrix-video-translate/SKILL.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：将“映射到 `is_logo`”描述更正为“反向映射”，示例默认值改为 `False`
+- 兼容性：**需要注意**——修正了 `is_logo` 的反向语义 bug（此前传 `remove_cutrix_logo` 会产生与预期相反的水印结果）；`translate()`/`translate_file()` 默认值现为 `False`（带水印），若调用方此前依赖旧默认 `True`（实为错误行为）需注意行为变化
+- `src/cutrix/resources/video.py`：`translate()` / `translate_file()` 新增 `url` 参数，支持用公网 `http(s)://` 视频直链创建任务（服务端代下载，跳过整段本地上传链路，`progress_callback` 不触发）；`file_path` 由必填改为可选，与 `url` **二选一必填**，同时传或都不传抛 `SDKError`；新增模块级 `_validate_video_url()` 在发请求前校验协议前缀（非 `http(s)://` 立即报错，对应服务端 `100001`），`_build_create_form()` 新增 `url` 形参、将直链写入 API `url` 字段（文件路径时该字段仍为 `""`）
+- `src/cutrix/models/video.py`：`VideoTranslateTaskResponse` 新增可选 `status: str | None = None` 字段，回显用 `url` 创建时服务端返回的 `"downloading"`（文件上传路径为 `None`）
+- `tests/test_video_translate.py`：新增 8 组 URL 创建用例，覆盖直链透传 `url` 且 `upload_video_id` 为空、跳过上传链路（上传函数被调即失败）、`url` 路径不触发 `progress_callback`、`downloading` 状态解析、`url` 仍携带 `origin_srt` 文件部件、`translate_file` 别名转发 `url`、`file_path`+`url` 同传报 `SDKError`、两者都不传报 `SDKError`、非 `http(s)://` 直链在发请求前报错
+- `README.md`、`README_ZH.md`、`clawhub/cutrix-video-translate/SKILL.md`、`docs/ARCHITECTURE.md`、`docs/project-memory.md`：将“基于 URL 的创建尚未暴露”说明改为已支持，补充 `url` 参数表、`file_path`/`url` 互斥语义、`downloading` 状态与示例
+- 兼容性：兼容（`file_path` 改为可选但行为不变；新增可选 `url` 参数与 `status` 响应字段；文件路径请求体与旧版本字节一致）
 
 ---
 

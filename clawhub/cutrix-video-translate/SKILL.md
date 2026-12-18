@@ -79,24 +79,25 @@ from cutrix import Client
 client = Client(api_key=os.environ["CUTRIX_API_KEY"])
 ```
 
-## API: `translate()` (local file) / 接口：`translate()`（本地文件）
+## API: `translate()` (local file or URL) / 接口：`translate()`（本地文件或 URL）
 
-**English:** Primary method: `client.video.translate(...)`. **Required:** `file_path` (local path), `target_lang`. **Optional:** `source_lang` (default `"auto"`), `task_name`, `add_subtitle`, `erase_original_subtitle`, `remove_cutrix_logo`, `subtitle_region_top_left` / `subtitle_region_bottom_right` (subtitle area corners in pixels, only with `erase_original_subtitle`), `origin_srt` / `target_srt` (local `.srt` files to skip speech recognition / translation), `progress_callback` (upload progress 0–100). Returns immediately with `task_id`; processing is asynchronous—poll with `get_task()`.
+**English:** Primary method: `client.video.translate(...)`. **Required:** `target_lang` plus **exactly one source** — `file_path` (local path the SDK uploads) **or** `url` (a public `http(s)://` video link the server downloads; no upload, so `progress_callback` never fires and the task starts in status `downloading`). Passing both or neither raises `SDKError`. **Optional:** `source_lang` (default `"auto"`), `task_name`, `add_subtitle`, `erase_original_subtitle`, `remove_cutrix_logo`, `subtitle_region_top_left` / `subtitle_region_bottom_right` (subtitle area corners in pixels, only with `erase_original_subtitle`), `origin_srt` / `target_srt` (local `.srt` files to skip speech recognition / translation), `progress_callback` (upload progress 0–100, file_path only). Returns immediately with `task_id`; processing is asynchronous—poll with `get_task()`.
 
-**中文：**主入口：`client.video.translate(...)`。**必填：**本地 `file_path`、`target_lang`。**可选：**`source_lang`（默认 `"auto"`）、`task_name`、`add_subtitle`、`erase_original_subtitle`、`remove_cutrix_logo`、`subtitle_region_top_left` / `subtitle_region_bottom_right`（字幕区域左上角与右下角像素坐标，仅在 `erase_original_subtitle` 生效）、`origin_srt` / `target_srt`（本地 `.srt` 文件，分别跳过语音识别 / 翻译）、`progress_callback`（上传进度 0–100）。调用后立即返回 `task_id`；实际处理在服务端异步进行，需用 `get_task()` 轮询。
+**中文：**主入口：`client.video.translate(...)`。**必填：**`target_lang`，再加**二选一的来源**——`file_path`（SDK 代传的本地路径）**或** `url`（公网 `http(s)://` 视频直链，由服务端代下载；不上传，故 `progress_callback` 不触发，任务初始 `status` 为 `downloading`）。同时传或都不传会抛 `SDKError`。**可选：**`source_lang`（默认 `"auto"`）、`task_name`、`add_subtitle`、`erase_original_subtitle`、`remove_cutrix_logo`、`subtitle_region_top_left` / `subtitle_region_bottom_right`（字幕区域左上角与右下角像素坐标，仅在 `erase_original_subtitle` 生效）、`origin_srt` / `target_srt`（本地 `.srt` 文件，分别跳过语音识别 / 翻译）、`progress_callback`（上传进度 0–100，仅 `file_path` 生效）。调用后立即返回 `task_id`；实际处理在服务端异步进行，需用 `get_task()` 轮询。
 
 ```python
 from cutrix import Client
 
 with Client(api_key="...") as client:
     result = client.video.translate(
-        file_path="./demo.mp4",   # required — local file path
+        file_path="./demo.mp4",   # one of file_path / url — local video path
+        # url="https://cdn.example.com/demo.mp4",  # or a public link the server downloads (mutually exclusive with file_path)
         target_lang="zh",          # required — target language code
         source_lang="auto",        # optional — default "auto"
         task_name="my task",       # optional
         add_subtitle=True,         # optional — burn subtitles into output, default True
         erase_original_subtitle=False,  # optional
-        remove_cutrix_logo=True,   # optional — maps to API field is_logo
+        remove_cutrix_logo=False,  # optional — remove built-in logo; default False keeps it (maps inversely to API is_logo)
         # subtitle_region_top_left=(130, 925),      # optional — subtitle area top-left corner (x, y)
         # subtitle_region_bottom_right=(609, 1101),  # optional — subtitle area bottom-right corner (x, y)
         # origin_srt="./source.srt",  # optional — bring your own subtitles, see below
@@ -149,9 +150,9 @@ server-side (bad `.srt` → business `code` `100001`). The response exposes
 
 ### Compatibility alias / 兼容别名
 
-**English:** `client.video.translate_file(...)` is a thin alias of `translate(...)` with the same parameters. The SDK performs the full upload pipeline: init → cloud upload → complete → create task.
+**English:** `client.video.translate_file(...)` is a thin alias of `translate(...)` with the same parameters, including `url`. With `file_path` the SDK runs the full upload pipeline: init → cloud upload → complete → create task; with `url` it skips the upload entirely.
 
-**中文：**`client.video.translate_file(...)` 与 `translate(...)` 参数相同，为薄别名。SDK 内部完成完整上传链路：初始化 → 云存储上传 → 完成回调 → 创建任务。
+**中文：**`client.video.translate_file(...)` 与 `translate(...)` 参数相同（也支持 `url`），为薄别名。传 `file_path` 时 SDK 内部完成完整上传链路：初始化 → 云存储上传 → 完成回调 → 创建任务；传 `url` 时则跳过上传。
 
 ```python
 from cutrix import Client

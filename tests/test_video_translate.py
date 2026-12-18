@@ -405,6 +405,29 @@ def test_translate_keeps_whole_screen_default_without_subtitle_region(
     assert 'name="erase_subtitle_region"' not in body
 
 
+def test_translate_maps_remove_cutrix_logo_inversely_to_is_logo(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``is_logo`` is the keep-logo flag: it inverts ``remove_cutrix_logo``."""
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _patch_upload_pipeline(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    try:
+        # Default (False) keeps the logo, so is_logo stays true.
+        client.video.translate(file_path=file_path, target_lang="zh")
+        assert _multipart_value(captured[-1].read().decode(), "is_logo") == "true"
+
+        # Asking to remove the logo clears is_logo.
+        client.video.translate(
+            file_path=file_path, target_lang="zh", remove_cutrix_logo=True
+        )
+        assert _multipart_value(captured[-1].read().decode(), "is_logo") == "false"
+    finally:
+        client.close()
+
+
 def test_translate_formats_fractional_subtitle_region_coordinates(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -689,6 +712,186 @@ def test_translate_parses_input_srt_flags(
 
     assert result.has_input_srt is True
     assert result.has_input_target_srt is False
+
+
+# ---------------------------------------------------------------------------
+# URL-based creation tests
+# ---------------------------------------------------------------------------
+
+
+def _fail_if_upload_called(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make any upload-pipeline call blow up, proving the URL path skips the upload."""
+
+    def _boom(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("URL creation must not run the upload pipeline")
+
+    monkeypatch.setattr(client.video, "_init_upload_video", _boom)
+    monkeypatch.setattr(client.video, "_upload_to_cos", _boom)
+    monkeypatch.setattr(client.video, "_complete_upload_video", _boom)
+
+
+def test_translate_with_url_skips_upload_and_sends_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _fail_if_upload_called(client, monkeypatch)
+    try:
+        result = client.video.translate(
+            url="https://cdn.example.com/demo.mp4",
+            target_lang="zh",
+        )
+    finally:
+        client.close()
+
+    assert isinstance(result, VideoTranslateTaskResponse)
+    assert len(captured) == 1
+    assert captured[0].url.path == "/v1/translate_video_task/create"
+    body = captured[0].read().decode()
+    assert _multipart_value(body, "url") == "https://cdn.example.com/demo.mp4"
+    assert _multipart_value(body, "upload_video_id") == ""
+
+
+def test_translate_with_url_does_not_fire_progress_callback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _fail_if_upload_called(client, monkeypatch)
+    progress: list[int] = []
+    try:
+        client.video.translate(
+            url="https://cdn.example.com/demo.mp4",
+            target_lang="zh",
+            progress_callback=progress.append,
+        )
+    finally:
+        client.close()
+
+    assert progress == []
+
+
+def test_translate_with_url_parses_downloading_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    envelope = {
+        "code": 0,
+        "message": "success",
+        "detail": {
+            "task_id": 232466,
+            "required_minutes": 1,
+            "video_duration_seconds": 43.33,
+            "status": "downloading",
+        },
+    }
+    client = _make_client(httpx.MockTransport(lambda _: httpx.Response(200, json=envelope)))
+    _fail_if_upload_called(client, monkeypatch)
+    try:
+        result = client.video.translate(
+            url="https://cdn.example.com/demo.mp4",
+            target_lang="zh",
+        )
+    finally:
+        client.close()
+
+    assert result.status == "downloading"
+
+
+def test_translate_with_url_still_sends_srt_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _fail_if_upload_called(client, monkeypatch)
+    origin = _write_srt(tmp_path, "o.srt", "url origin\n")
+    try:
+        client.video.translate(
+            url="https://cdn.example.com/demo.mp4",
+            target_lang="zh",
+            origin_srt=origin,
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert _multipart_value(body, "url") == "https://cdn.example.com/demo.mp4"
+    assert _multipart_file_part(body, "origin_srt") == "url origin\n"
+
+
+def test_translate_file_alias_forwards_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _fail_if_upload_called(client, monkeypatch)
+    try:
+        client.video.translate_file(
+            url="https://cdn.example.com/demo.mp4",
+            target_lang="zh",
+        )
+    finally:
+        client.close()
+
+    body = captured[-1].read().decode()
+    assert _multipart_value(body, "url") == "https://cdn.example.com/demo.mp4"
+
+
+def test_translate_rejects_both_file_path_and_url(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _fail_if_upload_called(client, monkeypatch)
+    file_path = _write_video(tmp_path)
+    try:
+        with pytest.raises(SDKError) as exc_info:
+            client.video.translate(
+                file_path=file_path,
+                url="https://cdn.example.com/demo.mp4",
+                target_lang="zh",
+            )
+    finally:
+        client.close()
+
+    assert "not both" in str(exc_info.value)
+    assert captured == []
+
+
+def test_translate_requires_file_path_or_url() -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    try:
+        with pytest.raises(SDKError) as exc_info:
+            client.video.translate(target_lang="zh")
+    finally:
+        client.close()
+
+    assert "Provide one of" in str(exc_info.value)
+    assert captured == []
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    ["", "ftp://cdn.example.com/demo.mp4", "cdn.example.com/demo.mp4", "//cdn.example.com"],
+)
+def test_translate_rejects_non_http_url(
+    bad_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[httpx.Request] = []
+    client = _make_client(_captured_handler(captured))
+    _fail_if_upload_called(client, monkeypatch)
+    try:
+        with pytest.raises(SDKError) as exc_info:
+            client.video.translate(url=bad_url, target_lang="zh")
+    finally:
+        client.close()
+
+    assert "http://" in str(exc_info.value) or "https://" in str(exc_info.value)
+    # The scheme is validated before any request, so nothing was sent.
+    assert captured == []
 
 
 def test_get_task_returns_typed_model() -> None:

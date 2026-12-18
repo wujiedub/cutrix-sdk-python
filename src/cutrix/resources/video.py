@@ -94,6 +94,22 @@ def _read_srt_part(path: str | Path, field_name: str) -> tuple[str, bytes, str]:
     return (file.name, file.read_bytes(), _SRT_MEDIA_TYPE)
 
 
+def _validate_video_url(url: object) -> str:
+    """Check a public video link is a non-empty ``http(s)://`` URL before submitting.
+
+    Mirrors the server's ``100001`` rule (``url`` must start with ``http(s)://``) but
+    fails fast, so a typo never costs a request.  Whether the link is actually
+    reachable stays the server's job -- it downloads the video -- so this checks the
+    scheme only, not the content.
+    """
+    if not isinstance(url, str) or not url.lower().startswith(("http://", "https://")):
+        raise SDKError(
+            "url must be a publicly downloadable video link starting with "
+            "http:// or https://."
+        )
+    return url
+
+
 def _envelope_error_message(raw: dict[str, Any], code: Any) -> str:
     """Pick the most actionable text out of a failed API envelope.
 
@@ -121,13 +137,14 @@ class VideoResource:
     def translate(
         self,
         *,
-        file_path: str | Path,
+        file_path: str | Path | None = None,
+        url: str | None = None,
         target_lang: str,
         source_lang: str = "auto",
         task_name: str | None = None,
         add_subtitle: bool = True,
         erase_original_subtitle: bool = False,
-        remove_cutrix_logo: bool = True,
+        remove_cutrix_logo: bool = False,
         lip_sync: bool = False,
         subtitle_region_top_left: Point | None = None,
         subtitle_region_bottom_right: Point | None = None,
@@ -135,10 +152,19 @@ class VideoResource:
         target_srt: str | Path | None = None,
         progress_callback: UploadProgressCallback | None = None,
     ) -> VideoTranslateTaskResponse:
-        """Upload a local file and create a video translation task.
+        """Create a video translation task from a local file or a public video link.
+
+        Provide exactly one of ``file_path`` (a local video the SDK uploads for you)
+        or ``url`` (a publicly downloadable video link the server fetches); passing
+        both or neither raises :class:`~cutrix.exceptions.SDKError`.
 
         Args:
-            file_path: Local path of the source video file to upload.
+            file_path: Local path of the source video file to upload.  Mutually
+                exclusive with ``url``.
+            url: Publicly downloadable ``http(s)://`` video link.  The server downloads
+                it, so no file is uploaded and ``progress_callback`` never fires; the
+                returned task starts in ``status == "downloading"``.  Mutually exclusive
+                with ``file_path``.
             target_lang: BCP-47 language code for the output language.
                 See :data:`cutrix.TARGET_LANGUAGES` for supported values.
             source_lang: BCP-47 language code of the source audio, or ``"auto"`` for
@@ -148,9 +174,10 @@ class VideoResource:
             add_subtitle: Whether to burn subtitles into the output video. Defaults to ``True``.
             erase_original_subtitle: Whether to erase existing hard-coded subtitles from the
                 source video before adding translated ones. Defaults to ``False``.
-            remove_cutrix_logo: Whether to request removal of the Cutrix logo in the
-                output. Internally this maps to the API field ``is_logo``. Defaults
-                to ``True``.
+            remove_cutrix_logo: Whether to request removal of the built-in Cutrix logo
+                from the output. This means the **opposite** of the API field ``is_logo``
+                (a keep-logo flag): ``False`` keeps the logo (``is_logo=True``), ``True``
+                removes it (``is_logo=False``). Defaults to ``False`` (logo kept).
             lip_sync: Whether to sync lip according to the translated voice.
             subtitle_region_top_left: ``(x, y)`` pixel coordinate of the top-left corner of the
                 subtitle area, measured against the source video resolution. Must be passed
@@ -173,9 +200,12 @@ class VideoResource:
         Returns:
             :class:`VideoTranslateTaskResponse` containing the ``task_id`` for polling.
         """
-        path = Path(file_path).expanduser()
-        if not path.is_file():
-            raise SDKError(f"Local file does not exist: {path}")
+        if file_path is not None and url is not None:
+            raise SDKError("Provide only one of file_path or url, not both.")
+        if file_path is None and url is None:
+            raise SDKError(
+                "Provide one of file_path (a local video) or url (a video link)."
+            )
 
         # Validated before the upload so a bad region never costs a full file transfer.
         subtitle_region = _format_subtitle_region(
@@ -191,31 +221,44 @@ class VideoResource:
         if target_srt is not None:
             srt_files["target_srt"] = _read_srt_part(target_srt, "target_srt")
 
-        if progress_callback is not None:
-            progress_callback(0)
+        upload_video_id = ""
+        video_url = ""
+        if url is not None:
+            # The server fetches the link itself, so there is no local upload to run
+            # and nothing for progress_callback to report on this path.
+            video_url = _validate_video_url(url)
+        elif file_path is not None:
+            path = Path(file_path).expanduser()
+            if not path.is_file():
+                raise SDKError(f"Local file does not exist: {path}")
 
-        init = self._init_upload_video(path.name)
-        self._upload_to_cos(
-            file_path=path,
-            init=init,
-            progress_callback=progress_callback,
-        )
-        self._complete_upload_video(init.upload_video_id)
-        if progress_callback is not None:
-            progress_callback(100)
+            if progress_callback is not None:
+                progress_callback(0)
+
+            init = self._init_upload_video(path.name)
+            self._upload_to_cos(
+                file_path=path,
+                init=init,
+                progress_callback=progress_callback,
+            )
+            self._complete_upload_video(init.upload_video_id)
+            upload_video_id = init.upload_video_id
+            if progress_callback is not None:
+                progress_callback(100)
 
         raw = self._http.request_form(
             "POST",
             "/translate_video_task/create",
             data=self._build_create_form(
-                upload_video_id=init.upload_video_id,
+                upload_video_id=upload_video_id,
+                url=video_url,
                 target_lang=target_lang,
                 source_lang=source_lang,
                 task_name=task_name,
                 add_subtitle=add_subtitle,
                 erase_original_subtitle=erase_original_subtitle,
                 remove_cutrix_logo=remove_cutrix_logo,
-                lip_sync = lip_sync,
+                lip_sync=lip_sync,
                 subtitle_region=subtitle_region,
             ),
             files=srt_files,
@@ -226,14 +269,15 @@ class VideoResource:
     def translate_file(
         self,
         *,
-        file_path: str | Path,
+        file_path: str | Path | None = None,
+        url: str | None = None,
         target_lang: str,
         source_lang: str = "auto",
         task_name: str | None = None,
         add_subtitle: bool = True,
         erase_original_subtitle: bool = False,
-        remove_cutrix_logo: bool = True,
-        lip_sync:bool = False,
+        remove_cutrix_logo: bool = False,
+        lip_sync: bool = False,
         subtitle_region_top_left: Point | None = None,
         subtitle_region_bottom_right: Point | None = None,
         origin_srt: str | Path | None = None,
@@ -243,6 +287,7 @@ class VideoResource:
         """Backward-compatible alias for :meth:`translate`."""
         return self.translate(
             file_path=file_path,
+            url=url,
             target_lang=target_lang,
             source_lang=source_lang,
             task_name=task_name,
@@ -289,8 +334,10 @@ class VideoResource:
                 source task's setting is reused.
             subtitle_pos_y: Optional subtitle vertical position ratio (about ``0~1``);
                 when omitted the source task's setting is reused.
-            remove_cutrix_logo: Optional override for the built-in logo; internally
-                maps to the API field ``is_logo``. When omitted the source is reused.
+            remove_cutrix_logo: Optional override for the built-in logo. Maps inversely
+                to the API field ``is_logo`` (a keep-logo flag), same as in
+                :meth:`translate`: ``True`` removes the logo, ``False`` keeps it. When
+                omitted the source task's setting is reused.
             remove_background_audio: Optional override for keeping vocals only; when
                 omitted the source task's setting is reused.
 
@@ -413,6 +460,7 @@ class VideoResource:
         self,
         *,
         upload_video_id: str,
+        url: str,
         target_lang: str,
         source_lang: str,
         task_name: str | None,
@@ -422,8 +470,12 @@ class VideoResource:
         lip_sync: bool,
         subtitle_region: str | None = None,
     ) -> dict[str, str]:
+        # `is_logo` is the API's keep-logo flag and means the opposite of
+        # `remove_cutrix_logo`: asking to remove the logo clears `is_logo`.
+        # `url` and `upload_video_id` are the server's interchangeable source fields:
+        # exactly one is non-empty, the other stays "" (the API treats "" as unset).
         form: dict[str, str] = {
-            "url": "",
+            "url": url,
             "upload_video_id": upload_video_id,
             "target_lang": target_lang,
             "source_lang": source_lang,
@@ -434,7 +486,7 @@ class VideoResource:
             "type": "one_click",
             "is_multi_speaker": "true",
             "dynamic_adjust_duration": "true",
-            "is_logo": str(remove_cutrix_logo).lower(),
+            "is_logo": str(not remove_cutrix_logo).lower(),
             "lip_sync": str(lip_sync).lower(),
         }
         if subtitle_region is not None:
@@ -468,7 +520,9 @@ class VideoResource:
         if subtitle_pos_y is not None:
             form["subtitle_pos_y"] = str(subtitle_pos_y)
         if remove_cutrix_logo is not None:
-            form["is_logo"] = str(remove_cutrix_logo).lower()
+            # `is_logo` is the keep-logo flag, the opposite of `remove_cutrix_logo`:
+            # removing the logo clears `is_logo`.
+            form["is_logo"] = str(not remove_cutrix_logo).lower()
         if remove_background_audio is not None:
             form["remove_background_audio"] = str(remove_background_audio).lower()
         return form

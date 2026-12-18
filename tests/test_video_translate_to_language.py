@@ -122,13 +122,14 @@ def test_translate_to_language_forwards_overrides() -> None:
     assert _multipart_value(body, "task_name") == "clone episode"
     assert _multipart_value(body, "add_subtitle") == "false"
     assert _multipart_value(body, "subtitle_pos_y") == "0.85"
-    # remove_cutrix_logo maps to the API field is_logo.
-    assert _multipart_value(body, "is_logo") == "true"
+    # remove_cutrix_logo maps inversely to the API keep-logo field is_logo:
+    # removing the logo (True) clears is_logo.
+    assert _multipart_value(body, "is_logo") == "false"
     assert _multipart_value(body, "remove_background_audio") == "true"
 
 
 def test_translate_to_language_sends_false_overrides_verbatim() -> None:
-    """An explicit False must serialize to "false", not be dropped as inherit."""
+    """An explicit False must still be sent, not dropped as inherit."""
     client, captured = _capturing_client(_CLONE_ENVELOPE)
     try:
         client.video.translate_to_language(
@@ -142,7 +143,9 @@ def test_translate_to_language_sends_false_overrides_verbatim() -> None:
 
     body = captured[0].read().decode()
     assert _multipart_value(body, "add_subtitle") == "false"
-    assert _multipart_value(body, "is_logo") == "false"
+    # remove_cutrix_logo=False keeps the logo, so inversely is_logo serializes to true
+    # — the field is still present (not dropped) when the override is an explicit False.
+    assert _multipart_value(body, "is_logo") == "true"
 
 
 # ---------------------------------------------------------------------------
