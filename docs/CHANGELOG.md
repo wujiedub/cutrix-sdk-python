@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+- （待追加）
+
+---
+
+## [0.0.11] [2026-12-18] - URL 创建任务放宽超时
+
 - `src/cutrix/resources/video.py`：用 `url` 创建翻译任务时，`/translate_video_task/create` 改为单独使用更长的请求超时（`_URL_CREATE_MIN_TIMEOUT_SECONDS = 300.0`，取其与客户端 `timeout` 的较大值，只抬不降）；服务端需同步下载并探测外链视频，慢 CDN 链接此前会卡在 30s 客户端默认超时上、以 `httpx.ReadTimeout` 报错（用户实测某外链耗时 ~30s、复现 ~48s）。`file_path` 上传路径仍沿用客户端默认超时，不受影响
 - `src/cutrix/_http.py`：`HTTPClient` 新增只读 `timeout` 属性，供资源层读取客户端超时以计算 `max()`
 - `tests/test_video_translate.py`：新增 3 个用例（URL 创建请求超时为 300s、客户端配置更长超时时生效为 600s、`file_path` 路径保持 30s 默认），通过 `request.extensions["timeout"]` 断言
